@@ -66,10 +66,10 @@ h1{font-size:clamp(22px,4vw,30px)}
   background:#dfe9e8;border-radius:3px;pointer-events:none;z-index:2}
 .bar i{position:absolute;left:0;right:0;bottom:0;background:#8fb8b4;border-radius:3px;transition:height .45s ease-out}
 .bar.mine i{background:var(--accent)}
-.bar b{position:absolute;left:50%;transform:translate(-50%,-100%);margin-top:-3px;font:700 clamp(12px,calc(var(--u) * .24),22px) Fredoka,sans-serif;
+.bar b{position:absolute;left:50%;transform:translateX(-50%);margin-bottom:3px;font:700 clamp(12px,calc(var(--u) * .24),22px) Fredoka,sans-serif;
   color:var(--ink);white-space:nowrap;background:#fffd;border-radius:6px;padding:0 3px;transition:bottom .45s ease-out}
 .bar.mine b{color:var(--accent)}
-.slot:last-child .bar b{left:auto;right:0;transform:translateY(-100%)}   /* keep the last label inside the room */
+.slot:last-child .bar b{left:auto;right:0;transform:none}   /* keep the last label inside the room */
 
 /* results */
 .result{margin-top:14px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;min-height:58px}
@@ -109,7 +109,9 @@ h1{font-size:clamp(22px,4vw,30px)}
 .badge.ok{background:var(--accent)}
 .badge.rogue{background:var(--warn)}
 .badge.forced{background:#9aa9a7}
-.mini.stall .badge{top:68%}
+.mini.stall .badge{top:80%}
+/* stalls stand on the floor: their number sits on the grey floor strip instead of under them */
+.room.stall .slot .num{position:absolute;bottom:-23px;left:0;right:0;text-align:center;margin:0;z-index:3}
 .badge:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
 .rtip{font-size:13px;margin:6px 0 0;min-height:18px}
 .rogue{color:var(--warn);font-weight:700}
@@ -239,35 +241,36 @@ const URINAL_SVG = `
   <path d="M26 56 Q26 46 36 46 H64 Q74 46 74 56 V112 Q74 140 50 152 Q26 140 26 112 Z" fill="#eef4f4" stroke="var(--porcelain-line)" stroke-width="1.5"/>
   <ellipse cx="50" cy="138" rx="9" ry="4" fill="#c7d3d3"/>
 </svg>`;
-// toilet stall seen from the front, door swung open against the right partition (taller than a urinal)
+// toilet stall seen from the front, door swung open against the right partition.
+// 3.2 urinal-widths tall, a little taller than the restroom door (3.1), standing on the floor.
 const STALL_SVG = `
-<svg viewBox="0 0 100 230" data-bowl="28,72,142,190,0" aria-hidden="true">
-  <rect x="6" y="14" width="88" height="200" fill="#e6eeed"/>
-  <rect x="0" y="8" width="7" height="206" rx="2" fill="var(--partition)"/>
-  <rect x="93" y="8" width="7" height="206" rx="2" fill="var(--partition)"/>
-  <rect x="1.5" y="214" width="4" height="16" fill="var(--metal)"/>
-  <rect x="94.5" y="214" width="4" height="16" fill="var(--metal)"/>
-  <rect x="34" y="110" width="32" height="34" rx="4" fill="var(--porcelain)" stroke="var(--porcelain-line)" stroke-width="2"/>
-  <path d="M26 146 H74 Q74 176 58 186 L60 226 H40 L42 186 Q26 176 26 146 Z" fill="var(--porcelain)" stroke="var(--porcelain-line)" stroke-width="2"/>
-  <ellipse cx="50" cy="148" rx="22" ry="5" fill="#eef4f4" stroke="var(--porcelain-line)" stroke-width="1.5"/>
-  <path d="M93 12 L78 24 V204 L93 212 Z" fill="var(--stall-door)" stroke="var(--stall-door-dark)" stroke-width="1.5"/>
-  <circle cx="81.5" cy="118" r="1.8" fill="#e5c07b"/>
+<svg viewBox="0 0 100 320" data-bowl="26,74,234,286,0" aria-hidden="true">
+  <rect x="6" y="6" width="88" height="314" fill="#e6eeed"/>
+  <rect x="0" y="0" width="7" height="300" rx="2" fill="var(--partition)"/>
+  <rect x="93" y="0" width="7" height="300" rx="2" fill="var(--partition)"/>
+  <rect x="1.5" y="300" width="4" height="20" fill="var(--metal)"/>
+  <rect x="94.5" y="300" width="4" height="20" fill="var(--metal)"/>
+  <rect x="34" y="194" width="32" height="42" rx="4" fill="var(--porcelain)" stroke="var(--porcelain-line)" stroke-width="2"/>
+  <path d="M24 238 H76 Q76 274 58 286 L60 318 H40 L42 286 Q24 274 24 238 Z" fill="var(--porcelain)" stroke="var(--porcelain-line)" stroke-width="2"/>
+  <ellipse cx="50" cy="240" rx="24" ry="5.5" fill="#eef4f4" stroke="var(--porcelain-line)" stroke-width="1.5"/>
+  <path d="M93 4 L76 18 V288 L93 296 Z" fill="var(--stall-door)" stroke="var(--stall-door-dark)" stroke-width="1.5"/>
+  <circle cx="80" cy="160" r="1.8" fill="#e5c07b"/>
 </svg>`;
 // an occupied stall: door closed, feet showing in the gap under it (no bowl to hit)
 const STALL_CLOSED_SVG = `
-<svg viewBox="0 0 100 230" data-bowl="0,0,0,0,0" aria-hidden="true">
-  <rect x="6" y="14" width="88" height="200" fill="#e6eeed"/>
-  <rect x="0" y="8" width="7" height="206" rx="2" fill="var(--partition)"/>
-  <rect x="93" y="8" width="7" height="206" rx="2" fill="var(--partition)"/>
-  <rect x="1.5" y="214" width="4" height="16" fill="var(--metal)"/>
-  <rect x="94.5" y="214" width="4" height="16" fill="var(--metal)"/>
-  <path d="M40 226 L42 192 H58 L60 226 Z" fill="var(--porcelain)" stroke="var(--porcelain-line)" stroke-width="2"/>
-  <rect x="7" y="12" width="86" height="188" rx="1.5" fill="var(--stall-door)" stroke="var(--stall-door-dark)" stroke-width="1.5"/>
-  <rect x="80" y="104" width="8" height="5" rx="1.5" fill="#d1495b"/>
-  <rect x="31" y="200" width="7" height="20" fill="var(--person)"/>
-  <rect x="62" y="200" width="7" height="20" fill="var(--person)"/>
-  <path d="M24 219 Q24 213 31 213 H38 V229 H22 Q20 229 20 226 Q20 219 24 219 Z" fill="#1d2b2a"/>
-  <path d="M76 219 Q76 213 69 213 H62 V229 H78 Q80 229 80 226 Q80 219 76 219 Z" fill="#1d2b2a"/>
+<svg viewBox="0 0 100 320" data-bowl="0,0,0,0,0" aria-hidden="true">
+  <rect x="6" y="6" width="88" height="314" fill="#e6eeed"/>
+  <rect x="0" y="0" width="7" height="300" rx="2" fill="var(--partition)"/>
+  <rect x="93" y="0" width="7" height="300" rx="2" fill="var(--partition)"/>
+  <rect x="1.5" y="300" width="4" height="20" fill="var(--metal)"/>
+  <rect x="94.5" y="300" width="4" height="20" fill="var(--metal)"/>
+  <path d="M40 318 L42 292 H58 L60 318 Z" fill="var(--porcelain)" stroke="var(--porcelain-line)" stroke-width="2"/>
+  <rect x="7" y="4" width="86" height="284" rx="1.5" fill="var(--stall-door)" stroke="var(--stall-door-dark)" stroke-width="1.5"/>
+  <rect x="80" y="150" width="8" height="5" rx="1.5" fill="#d1495b"/>
+  <rect x="31" y="288" width="7" height="22" fill="var(--person)"/>
+  <rect x="62" y="288" width="7" height="22" fill="var(--person)"/>
+  <path d="M24 310 Q24 304 31 304 H38 V319 H22 Q20 319 20 316 Q20 310 24 310 Z" fill="#1d2b2a"/>
+  <path d="M76 310 Q76 304 69 304 H62 V319 H78 Q80 319 80 316 Q80 310 76 310 Z" fill="#1d2b2a"/>
 </svg>`;
 const art = () => MODE === "stall" ? STALL_SVG : URINAL_SVG;
 const urinalArt = () => MODE === "stall" ? STALL_SVG : URINAL_IMG ? `<img src="${URINAL_IMG}" alt="">` : URINAL_SVG;
@@ -298,7 +301,9 @@ function renderIntro(){
         <button class="primary" data-a="no">No</button>
       </div>
     </div>
+    ${loadLast() ? `<button class="pill" id="lastBtn" style="margin-top:18px">See your last results</button>` : ""}
   </section>`;
+  document.getElementById("lastBtn")?.addEventListener("click", () => { history = []; renderSummary(loadLast()); scrollTo(0, 0); });
   app.querySelectorAll(".ask [data-a]").forEach(b => b.onclick = () => {
     Stats.answer(b.dataset.a);
     setMode(b.dataset.a === "no" ? "stall" : "urinal");
@@ -373,7 +378,7 @@ function renderLevel(counts){
       <div class="level-tag">Restroom ${lv + 1} of ${LEVELS.length} · ${L.name} · Pick ${step} of ${n - 1}</div>
       <h2>${title}</h2>
     </div>
-    <div class="room">
+    <div class="room ${MODE}">
       <div class="wall">
         <div class="door" aria-label="Door"><div class="slab"><span class="sign">DOOR</span></div></div>
         ${slots}
@@ -457,8 +462,8 @@ function wireBadges(){
 const verdictOf = score => score >= 80 ? "Textbook etiquette." : score >= 50 ? "Mostly by the book." : "A true rebel of the restroom.";
 
 // share code: { v: 3, m: "u" | "s", p: "021.3102..." (pick order per room), f: "oof.rorf..." (flag per pick) }
-function encodeShare(rooms){
-  const json = JSON.stringify({ v: 3, m: MODE === "stall" ? "s" : "u",
+function encodeShare(rooms, mode = MODE){
+  const json = JSON.stringify({ v: 3, m: mode === "stall" ? "s" : "u",
     p: rooms.map(r => r.map(x => x.i).join("")).join("."), f: rooms.map(r => r.map(x => x.flag).join("")).join(".") });
   return btoa(json).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
@@ -481,17 +486,32 @@ function decodeShare(code){
 }
 const shared = decodeShare(new URLSearchParams(location.search).get("r") || "");
 
-function renderSummary(){
+// the last finished game is kept in this browser, so the player can come back later to see or share it
+const LAST_KEY = "urinal-last-result";
+function saveLast(rooms){
+  try { localStorage.setItem(LAST_KEY, JSON.stringify({ code: encodeShare(rooms), at: Date.now() })); } catch {}
+}
+function loadLast(){
+  try {
+    const d = JSON.parse(localStorage.getItem(LAST_KEY));
+    const res = d && decodeShare(d.code);
+    return res ? { ...res, at: d.at } : null;
+  } catch { return null; }
+}
+
+function renderSummary(saved){
   Pee.clear();
-  const rooms = LEVELS.map((_, k) => history.filter(h => h.levelIdx === k).map(h =>
+  if (saved) setMode(saved.mode);
+  const rooms = saved ? saved.rooms : LEVELS.map((_, k) => history.filter(h => h.levelIdx === k).map(h =>
     ({ i: h.choice, flag: h.forced ? "f" : h.choice === h.top ? "o" : "r", top: h.top })));
+  if (!saved) saveLast(rooms);
   const score = scoreOf(rooms);
   const shareUrl = `${location.origin}${location.pathname}?r=${encodeShare(rooms)}`;
   const resultsUrl = new URL(`results${MODE === "stall" ? "?kind=stall" : ""}`, location.href).href;
 
   app.innerHTML = `
   <section class="card center">
-    <div class="level-tag">All ${LEVELS.length} restrooms done</div>
+    <div class="level-tag">${saved ? `Your last game · ${new Date(saved.at).toLocaleDateString([], { month: "short", day: "numeric" })}` : `All ${LEVELS.length} restrooms done`}</div>
     <h2>You matched the crowd ${score}% of the time</h2>
     <p>${verdictOf(score)} The last ${NOUN} in each room doesn't count, since there was no choice.</p>
     ${resultsBody(rooms, "you")}
@@ -545,9 +565,21 @@ function renderShared(){
 let ctx = null;
 function audioCtx(){
   if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) ctx = new AC(); }
-  if (ctx && ctx.state === "suspended") ctx.resume();
+  if (ctx && ctx.state !== "running" && !document.hidden) ctx.resume();
   return ctx;
 }
+// sound only plays while the game is on screen: it pauses when the tab is hidden, the phone locks
+// or the player switches apps, and picks up again when they come back (if it was on)
+function pauseSound(){ if (ctx && ctx.state === "running") ctx.suspend(); Music.el.pause(); }
+function resumeSound(){
+  if (document.hidden) return;
+  if (ctx && ctx.state !== "running" && (Music.on || FX.src)) ctx.resume();
+  if (Music.on && Music.useEl) Music.el.play().catch(() => {});
+}
+document.addEventListener("visibilitychange", () => document.hidden ? pauseSound() : resumeSound());
+addEventListener("pagehide", pauseSound);
+addEventListener("pageshow", resumeSound);
+document.addEventListener("pointerdown", resumeSound);   // phones may need a tap before audio can restart
 
 // music: gapless loop via Web Audio, <audio loop> fallback
 const Music = {
