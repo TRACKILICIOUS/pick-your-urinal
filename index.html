@@ -1,0 +1,617 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pick Your Urinal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e9f1f0; --ink:#1d2b2a; --muted:#5d6f6d; --accent:#0f8f86; --accent-ink:#fff;
+  --tile:#f7fbfa; --grout:#d4e2e0; --floor:#c9d6d4; --panel:#ffffff; --panel-line:#d7e3e1;
+  --porcelain:#ffffff; --porcelain-line:#9fb3b1; --metal:#b9c4c6; --person:#2f4858;
+  --bar:#cfe3e0; --door:#8a5a3b; --door-dark:#6e4529; --warn:#d1495b;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;min-height:100vh}
+button{font:inherit;cursor:pointer}
+.wrap{max-width:980px;margin:0 auto;padding:16px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.controls{display:flex;gap:8px}
+h1,h2{font-family:Fredoka,system-ui,sans-serif;margin:0;letter-spacing:.2px}
+h1{font-size:clamp(22px,4vw,30px)}
+.pill{background:var(--panel);border:1px solid var(--panel-line);border-radius:999px;padding:8px 14px;font-weight:600;color:var(--ink);white-space:nowrap}
+.pill:hover{border-color:var(--accent)}
+.level-tag{font-size:13px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.08em}
+.card{background:var(--panel);border:1px solid var(--panel-line);border-radius:18px;padding:18px}
+.prompt{margin-bottom:12px}
+.prompt h2{font-size:clamp(20px,3.4vw,26px)}
+.prompt p{margin:4px 0 0;color:var(--muted)}
+
+/* restroom scene */
+.room{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--panel-line)}
+.wall{background-color:var(--tile);
+  background-image:linear-gradient(var(--grout) 1px,transparent 1px),linear-gradient(90deg,var(--grout) 1px,transparent 1px);
+  background-size:36px 18px;padding:40px 14px 0;display:flex;align-items:flex-end;gap:clamp(4px,1.4vw,14px);min-height:300px}
+.floor{height:26px;background:linear-gradient(var(--floor),#b8c8c6)}
+.door{flex:0 0 auto;width:clamp(46px,9vw,84px);align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;margin-right:clamp(4px,2vw,18px)}
+.door .slab{width:100%;height:240px;background:var(--door);border:4px solid var(--door-dark);border-bottom:0;border-radius:6px 6px 0 0;position:relative}
+.door .slab::after{content:"";position:absolute;right:8px;top:52%;width:7px;height:7px;border-radius:50%;background:#e5c07b}
+.door .sign{position:absolute;top:16px;left:50%;transform:translateX(-50%);background:#fff;color:var(--ink);font:700 10px Fredoka,sans-serif;padding:2px 5px;border-radius:4px;letter-spacing:.05em}
+.slot{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;position:relative}
+.holder{position:relative;width:100%;max-width:120px}
+.pillar{flex:0 0 clamp(14px,3vw,30px);align-self:stretch;background:repeating-linear-gradient(90deg,#c3d3d1 0 3px,#d9e5e3 3px 8px);border-radius:4px 4px 0 0}
+.urinal{width:100%;border:0;background:none;padding:0;position:relative;display:block;border-radius:12px;transition:transform .15s}
+.urinal svg,.urinal img{width:100%;height:auto;display:block}
+.urinal img{aspect-ratio:5/9;object-fit:cover;border-radius:10px}
+.urinal:not(:disabled):hover{transform:translateY(-4px)}
+.urinal:not(:disabled):hover .glow,.urinal:focus-visible .glow{opacity:1}
+.urinal:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.urinal:disabled{cursor:default}
+.urinal.chosen:hover{transform:none}
+.glow{position:absolute;inset:-6px;border-radius:16px;box-shadow:0 0 0 3px var(--accent);opacity:0;transition:opacity .15s;pointer-events:none}
+.person{position:absolute;left:50%;bottom:0;width:92%;transform:translateX(-50%);pointer-events:none}
+.person.you{animation:walkin .35s ease-out both}
+.person.you path,.person.you circle{fill:var(--accent)}
+@keyframes walkin{from{transform:translate(-50%,12px)}to{transform:translate(-50%,0)}}
+.num{margin:6px 0 4px;font:600 13px Fredoka,sans-serif;color:var(--muted)}
+.stat{position:absolute;left:50%;top:-6px;transform:translate(-50%,-100%);background:#fff;border:1px solid var(--panel-line);border-radius:999px;padding:2px 7px;font:700 12px Fredoka,sans-serif;white-space:nowrap;box-shadow:0 1px 3px #0001;z-index:2}
+.stat.mine{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+/* results */
+.result{margin-top:14px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;min-height:58px}
+.big{font:700 clamp(34px,7vw,52px) Fredoka,sans-serif;color:var(--accent);line-height:1}
+.result p{margin:0;max-width:52ch}
+.hint{color:var(--muted)}
+.primary{background:var(--accent);color:var(--accent-ink);border:0;border-radius:12px;padding:12px 18px;font-weight:600;margin-left:auto}
+.primary:hover{filter:brightness(1.07)}
+.primary:disabled{opacity:.6;cursor:wait}
+.progress{display:flex;gap:6px;margin:14px 0 0}
+.progress span{flex:1;height:6px;border-radius:3px;background:var(--bar)}
+.progress span.done{background:var(--accent)}
+.progress span.cur{background:linear-gradient(90deg,var(--accent) 50%,var(--bar) 50%)}
+
+/* intro / summary */
+.center{text-align:center;padding:36px 18px}
+.center h2{font-size:clamp(28px,6vw,44px);margin-bottom:10px}
+.center p{color:var(--muted);max-width:56ch;margin:0 auto 18px}
+.summary{width:100%;border-collapse:collapse;margin:14px 0;text-align:left;font-size:14px}
+.summary th,.summary td{padding:8px 6px;border-bottom:1px solid var(--panel-line)}
+.summary th{color:var(--muted);font-weight:600}
+.ok{color:var(--accent);font-weight:700}
+.rogue{color:var(--warn);font-weight:700}
+.versus,.share{margin:22px auto;max-width:640px;text-align:left;border-top:1px solid var(--panel-line);padding-top:18px}
+.versus h3,.share h3{font:600 20px Fredoka,sans-serif;margin:0 0 6px}
+.versus p,.share p{margin:0 0 10px;max-width:none;text-align:left}
+.share-row{display:flex;gap:8px;flex-wrap:wrap}
+.share-row input,.share-link{flex:1 1 180px;min-width:0;font:inherit;padding:11px 12px;border:1px solid var(--panel-line);border-radius:12px;background:#fff;color:var(--ink)}
+.share-row .primary{margin:0}
+.share-link{width:100%;margin-top:8px;font-size:13px;color:var(--muted)}
+footer{margin-top:14px;color:var(--muted);font-size:12px}
+
+/* cursor stream */
+#stream{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:50}
+
+@media (max-width:560px){
+  .wall{min-height:220px;padding:34px 8px 0}
+  .door .slab{height:170px}
+  .stat{font-size:10px;padding:1px 4px}
+  .primary{width:100%;margin-left:0}
+  .pill{padding:7px 10px;font-size:13px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Pick Your Urinal</h1>
+    <div class="controls">
+      <button class="pill" id="sfxBtn" aria-pressed="true">💧 Sounds: on</button>
+      <button class="pill" id="musicBtn" aria-pressed="false">♪ Music: off</button>
+    </div>
+  </header>
+  <main id="app"></main>
+  <footer id="foot"></footer>
+</div>
+<canvas id="stream" aria-hidden="true"></canvas>
+<audio id="musicEl" src="audio/lobby-loop.mp3" loop preload="none"></audio>
+
+<script>
+/* ---------- config ---------- */
+// Swap in a photo later, e.g. "img/urinal.jpg". Empty = drawn urinal.
+const URINAL_IMG = "";
+
+// layout: "u" = urinal, "|" = pillar between urinals. Urinal #1 is always closest to the door.
+// Level ids must match LEVELS in server.mjs.
+const LEVELS = [
+  { id: "1",  name: "Solo",              layout: "u" },
+  { id: "2",  name: "The Pair",          layout: "uu" },
+  { id: "3",  name: "The Classic Three", layout: "uuu" },
+  { id: "4",  name: "Four in a Row",     layout: "uuuu" },
+  { id: "4s", name: "The Split Four",    layout: "uu|uu" },
+  { id: "5",  name: "Five Across",       layout: "uuuuu" },
+  { id: "6",  name: "The Full Six",      layout: "uuuuuu" },
+];
+
+/* ---------- vote database (server API; falls back to this browser only) ---------- */
+const Stats = {
+  online: location.protocol.startsWith("http"),
+  LOCAL: "urinal-votes-local-v2",
+  player: (() => {
+    let id = "";
+    try { id = localStorage.getItem("urinal-player") || ""; } catch {}
+    if (!id) { id = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)); try { localStorage.setItem("urinal-player", id); } catch {} }
+    return id;
+  })(),
+  occKey: occ => [...occ].sort((a, b) => a - b).join(","),
+  localLoad(){ try { return JSON.parse(localStorage.getItem(this.LOCAL)) || {}; } catch { return {}; } },
+  // counts of earlier votes for this exact situation: { urinalIndex: n }
+  async counts(level, occ){
+    if (this.online) {
+      try {
+        const r = await fetch(`api/stats?level=${encodeURIComponent(level)}&occupied=${this.occKey(occ)}`);
+        if (r.ok) return (await r.json()).counts;
+      } catch {}
+      this.online = false; showFooter();
+    }
+    return { ...(this.localLoad()[level + "|" + this.occKey(occ)] || {}) };
+  },
+  async record(level, occ, choice){
+    if (this.online) {
+      try {
+        const r = await fetch("api/vote", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ player: this.player, level, occupied: [...occ], choice }) });
+        if (r.ok) return;
+      } catch {}
+      this.online = false; showFooter();
+    }
+    const d = this.localLoad(), k = level + "|" + this.occKey(occ);
+    d[k] = d[k] || {}; d[k][choice] = (d[k][choice] || 0) + 1;
+    try { localStorage.setItem(this.LOCAL, JSON.stringify(d)); } catch {}
+  },
+};
+function showFooter(){
+  document.getElementById("foot").textContent = Stats.online
+    ? "Every pick is saved to the vote database. Percentages include everyone who has played."
+    : "Offline mode: votes are only saved in this browser. Run server.mjs to use the shared database.";
+}
+
+/* ---------- art ---------- */
+const URINAL_SVG = `
+<svg viewBox="0 0 100 180" aria-hidden="true">
+  <rect x="44" y="0" width="12" height="26" rx="3" fill="var(--metal)"/>
+  <rect x="38" y="20" width="24" height="12" rx="5" fill="var(--metal)"/>
+  <rect x="58" y="24" width="18" height="5" rx="2.5" fill="var(--metal)"/>
+  <path d="M14 40 Q14 30 26 30 H74 Q86 30 86 40 V112 Q86 150 50 168 Q14 150 14 112 Z" fill="var(--porcelain)" stroke="var(--porcelain-line)" stroke-width="2.5"/>
+  <path d="M26 56 Q26 46 36 46 H64 Q74 46 74 56 V112 Q74 140 50 152 Q26 140 26 112 Z" fill="#eef4f4" stroke="var(--porcelain-line)" stroke-width="1.5"/>
+  <ellipse cx="50" cy="138" rx="9" ry="4" fill="#c7d3d3"/>
+</svg>`;
+const urinalArt = () => URINAL_IMG ? `<img src="${URINAL_IMG}" alt="">` : URINAL_SVG;
+const PERSON_SVG = you => `
+<svg class="person${you ? " you" : ""}" viewBox="0 0 100 180" aria-hidden="true">
+  <circle cx="50" cy="40" r="16" fill="var(--person)"/>
+  <path d="M22 186 V96 Q22 66 50 64 Q78 66 78 96 V186 Z" fill="var(--person)"/>
+</svg>`;
+
+/* ---------- game state ---------- */
+const app = document.getElementById("app");
+let lv = 0, occupied = [], choice = null, baseCounts = null, history = [], saving = false;
+
+const urinalCount = l => [...l.layout].filter(c => c === "u").length;
+const topOf = c => +Object.keys(c).reduce((a, b) => c[a] >= c[b] ? a : b);
+
+function renderIntro(){
+  app.innerHTML = `
+  <section class="card center">
+    ${challenger
+      ? `<div class="level-tag">You've been challenged</div>
+         <h2>${esc(challenger.name || "A friend")} wants to compare urinal picks</h2>
+         <p>Play all ${LEVELS.length} restrooms first. Once you're done, you'll see how your picks line up with ${esc(challenger.name || "theirs")}.</p>`
+      : `<div class="level-tag">A very serious social experiment</div>
+         <h2>Which urinal do you pick?</h2>
+         <p>You'll walk into ${LEVELS.length} restrooms, from 1 urinal up to 6. Pick where you'd go, see what everyone else chose, then keep picking until the room is full. The door is always on the left.</p>`}
+    <button class="primary" style="margin:0" id="startBtn">Walk in →</button>
+  </section>`;
+  document.getElementById("startBtn").onclick = () => { Music.start(); FX.start(); startLevel(0); };
+}
+
+function startLevel(i){ lv = i; occupied = []; newStep(); }
+
+function newStep(){
+  Pee.clear();
+  choice = null;
+  const L = LEVELS[lv];
+  baseCounts = Stats.counts(L.id, occupied);   // prefetch while the player decides
+  renderLevel();
+}
+
+// counts for every open urinal, including the player's current (unsaved) choice
+function liveCounts(base){
+  const n = urinalCount(LEVELS[lv]), c = {};
+  for (let i = 0; i < n; i++) if (!occupied.includes(i)) c[i] = (base[i] || 0) + (i === choice ? 1 : 0);
+  return c;
+}
+
+function renderLevel(counts){
+  const L = LEVELS[lv], n = urinalCount(L), step = occupied.length + 1;
+  const total = counts ? Object.values(counts).reduce((a, b) => a + b, 0) : 0;
+  let idx = 0, slots = "";
+  for (const ch of L.layout) {
+    if (ch === "|") { slots += `<div class="pillar" aria-hidden="true"></div>`; continue; }
+    const i = idx++, taken = occupied.includes(i), mine = i === choice;
+    const stat = counts && counts[i] != null
+      ? `<span class="stat${mine ? " mine" : ""}">${Math.round(counts[i] / total * 100)}%</span>` : "";
+    slots += `
+      <div class="slot">
+        <div class="holder">${stat}
+          <button class="urinal${mine ? " chosen" : ""}" data-i="${i}" ${taken ? "disabled" : ""} aria-pressed="${mine}"
+            aria-label="Urinal ${i + 1}${i === 0 ? ", closest to the door" : ""}${taken ? ", taken" : ""}">
+            ${urinalArt()}<span class="glow"></span>
+            ${taken || mine ? PERSON_SVG(mine) : ""}
+          </button>
+        </div>
+        <div class="num">#${i + 1}</div>
+      </div>`;
+  }
+  const last = step === n;
+  const title = choice == null
+    ? (occupied.length === 0 ? "The room is empty. Where do you go?" : `${occupied.length} taken. You walk in next. Where now?`)
+    : "Here's how everyone else chose";
+  let resultHtml = `<div class="result"><p class="hint">Tap the urinal you'd use.</p></div>`;
+  if (choice != null) {
+    const pct = Math.round(counts[choice] / total * 100);
+    const others = total - 1, avail = Object.keys(counts).length, top = topOf(counts);
+    const msg = avail === 1 ? "No choice at all. Everyone ends up here."
+      : others === 0 ? "You're the first person to face this exact situation."
+      : top === choice ? `#${choice + 1} is the most popular choice.`
+      : `Most people went for #${top + 1}.`;
+    const nextLabel = !last ? "Next person walks in →" : lv < LEVELS.length - 1 ? "Next restroom →" : "See your results →";
+    resultHtml = `
+      <div class="result">
+        <div class="big">${pct}%</div>
+        <p><strong>${pct}% of people picked #${choice + 1}.</strong> ${msg}<br>
+          <span class="hint">${avail > 1 ? "Changed your mind? Tap another urinal." : ""}</span></p>
+        <button class="primary" id="nextBtn"${saving ? " disabled" : ""}>${nextLabel}</button>
+      </div>`;
+  }
+  app.innerHTML = `
+  <section class="card">
+    <div class="prompt">
+      <div class="level-tag">Restroom ${lv + 1} of ${LEVELS.length} · ${L.name} · Pick ${step} of ${n}</div>
+      <h2>${title}</h2>
+    </div>
+    <div class="room">
+      <div class="wall">
+        <div class="door" aria-label="Door"><div class="slab"><span class="sign">DOOR</span></div></div>
+        ${slots}
+      </div>
+      <div class="floor"></div>
+    </div>
+    ${resultHtml}
+    <div class="progress">${LEVELS.map((_, k) => `<span class="${k < lv ? "done" : k === lv ? "cur" : ""}"></span>`).join("")}</div>
+  </section>`;
+
+  app.querySelectorAll(".urinal:not(:disabled)").forEach(b => b.onclick = () => select(+b.dataset.i));
+  const nb = document.getElementById("nextBtn");
+  if (nb) nb.onclick = confirmPick;
+}
+
+async function select(i){
+  if (saving || i === choice) return;
+  choice = i;
+  renderLevel(liveCounts(await baseCounts));
+  app.querySelector(`.urinal[data-i="${i}"]`)?.focus({ preventScroll: true });
+}
+
+async function confirmPick(){
+  if (saving || choice == null) return;
+  const L = LEVELS[lv], n = urinalCount(L), counts = liveCounts(await baseCounts);
+  saving = true;
+  const nb = document.getElementById("nextBtn"); if (nb) nb.disabled = true;
+  try { await Stats.record(L.id, occupied, choice); } finally { saving = false; }
+  history.push({ levelIdx: lv, level: L.name, step: occupied.length + 1, choice, top: topOf(counts), forced: Object.keys(counts).length === 1 });
+  occupied.push(choice);
+  if (occupied.length < n) newStep();
+  else if (lv < LEVELS.length - 1) startLevel(lv + 1);
+  else renderSummary();
+}
+
+/* ---------- sharing: a link carries the sharer's picks; the friend must finish before comparing ---------- */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const myOrders = () => LEVELS.map((_, k) => history.filter(h => h.levelIdx === k).map(h => h.choice));
+function encodeChallenge(name, orders){
+  const json = JSON.stringify({ v: 1, n: name.slice(0, 24), p: orders.map(o => o.join("")).join(".") });
+  return btoa(String.fromCharCode(...new TextEncoder().encode(json))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function decodeChallenge(code){
+  try {
+    const bin = atob(code.replace(/-/g, "+").replace(/_/g, "/"));
+    const d = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
+    const orders = String(d.p).split(".").map(s => [...s].map(Number));
+    // must be a complete game: every restroom filled, each urinal exactly once
+    const ok = orders.length === LEVELS.length && orders.every((o, k) => {
+      const n = urinalCount(LEVELS[k]);
+      return o.length === n && new Set(o).size === n && o.every(x => Number.isInteger(x) && x >= 0 && x < n);
+    });
+    return ok ? { name: typeof d.n === "string" ? d.n.slice(0, 24) : "", orders } : null;
+  } catch { return null; }
+}
+const challenger = decodeChallenge(new URLSearchParams(location.search).get("vs") || "");
+const orderText = o => o.map(x => "#" + (x + 1)).join(" → ");
+
+function renderSummary(){
+  Pee.clear();
+  const real = history.filter(h => !h.forced);
+  const match = real.filter(h => h.choice === h.top).length;
+  const score = real.length ? Math.round(match / real.length * 100) : 100;
+  const verdict = score >= 80 ? "Textbook etiquette." : score >= 50 ? "Mostly by the book." : "A true rebel of the restroom.";
+  const rows = real.map(h => `<tr><td>${h.level}</td><td>${h.step}</td><td>#${h.choice + 1}</td><td>#${h.top + 1}</td>
+    <td class="${h.choice === h.top ? "ok" : "rogue"}">${h.choice === h.top ? "With the crowd" : "Went rogue"}</td></tr>`).join("");
+
+  let versus = "";
+  if (challenger) {
+    const mine = myOrders(), who = esc(challenger.name || "Your friend");
+    const cmp = LEVELS.map((L, k) => ({ L, a: mine[k], b: challenger.orders[k] })).filter(r => r.a.length > 1);
+    const sameFirst = cmp.filter(r => r.a[0] === r.b[0]).length;
+    const sameAll = cmp.filter(r => r.a.join() === r.b.join()).length;
+    versus = `
+    <div class="versus">
+      <h3>You vs ${who}</h3>
+      <p>You chose the same first urinal in <strong>${sameFirst} of ${cmp.length}</strong> restrooms${sameAll ? `, and filled ${sameAll} of them in exactly the same order` : ""}.</p>
+      <div style="overflow-x:auto"><table class="summary">
+        <thead><tr><th>Restroom</th><th>Your order</th><th>${who}'s order</th><th></th></tr></thead>
+        <tbody>${cmp.map(r => `<tr><td>${r.L.name}</td><td>${orderText(r.a)}</td><td>${orderText(r.b)}</td>
+          <td class="${r.a[0] === r.b[0] ? "ok" : "rogue"}">${r.a.join() === r.b.join() ? "Identical" : r.a[0] === r.b[0] ? "Same first pick" : "Different"}</td></tr>`).join("")}</tbody>
+      </table></div>
+    </div>`;
+  }
+
+  app.innerHTML = `
+  <section class="card center">
+    <div class="level-tag">All ${LEVELS.length} restrooms done</div>
+    <h2>You matched the crowd ${score}% of the time</h2>
+    <p>${verdict} Forced picks (only one urinal left) don't count.</p>
+    ${versus}
+    <div style="overflow-x:auto"><table class="summary">
+      <thead><tr><th>Restroom</th><th>Pick</th><th>You</th><th>Most popular</th><th></th></tr></thead>
+      <tbody>${rows}</tbody></table></div>
+    <div class="share">
+      <h3>Challenge a friend</h3>
+      <p>They'll play all ${LEVELS.length} restrooms first, then see how their picks compare with yours.</p>
+      <div class="share-row">
+        <input id="shareName" maxlength="24" placeholder="Your name (optional)" autocomplete="off">
+        <button class="primary" id="shareBtn">Share my result</button>
+      </div>
+      <input id="shareLink" class="share-link" readonly hidden aria-label="Challenge link">
+      <p id="shareMsg" class="hint" aria-live="polite"></p>
+    </div>
+    <button class="pill" id="againBtn">Play again</button>
+  </section>`;
+  document.getElementById("againBtn").onclick = () => { history = []; startLevel(0); };
+  document.getElementById("shareBtn").onclick = async () => {
+    const name = document.getElementById("shareName").value.trim();
+    const url = `${location.origin}${location.pathname}?vs=${encodeChallenge(name, myOrders())}`;
+    const text = `I matched the crowd ${score}% of the time in Pick Your Urinal. Play it, then see how your picks compare with mine.`;
+    const box = document.getElementById("shareLink"), msg = document.getElementById("shareMsg");
+    box.value = url; box.hidden = false;
+    if (navigator.share) {
+      try { await navigator.share({ title: "Pick Your Urinal", text, url }); msg.textContent = "Shared."; return; }
+      catch (e) { if (e.name === "AbortError") return; }
+    }
+    try { await navigator.clipboard.writeText(url); msg.textContent = "Link copied. Send it to a friend."; }
+    catch { box.select(); msg.textContent = "Copy this link and send it to a friend."; }
+  };
+}
+
+/* ---------- audio ---------- */
+let ctx = null;
+function audioCtx(){
+  if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) ctx = new AC(); }
+  if (ctx && ctx.state === "suspended") ctx.resume();
+  return ctx;
+}
+
+// music: gapless loop via Web Audio, <audio loop> fallback
+const Music = {
+  gain: null, loading: null, src: null, on: false, el: document.getElementById("musicEl"), useEl: false,
+  btn: document.getElementById("musicBtn"),
+  load(c){   // fetch + decode once, however many times the button is pressed
+    if (!this.loading) this.loading = (async () => {
+      this.gain = c.createGain(); this.gain.gain.value = 0.5; this.gain.connect(c.destination);
+      const r = await fetch("audio/lobby-loop.mp3");
+      if (!r.ok) throw new Error("fetch failed");
+      return c.decodeAudioData(await r.arrayBuffer());
+    })();
+    return this.loading;
+  },
+  async start(){
+    if (this.on) return;
+    this.on = true; this.ui();
+    if (this.useEl) { this.el.play().catch(() => {}); return; }
+    try {
+      const c = audioCtx(); if (!c) throw new Error("no audio");
+      const buf = await this.load(c);
+      if (!this.on || this.src) return;          // turned off (or already playing) while loading
+      // the MP3 holds the 51.2 s loop plus 1 s of wrapped audio on each side, so looping
+      // between these points is seamless whatever silence the MP3 decoder adds at the ends
+      this.src = c.createBufferSource(); this.src.buffer = buf; this.src.loop = true;
+      this.src.loopStart = 1; this.src.loopEnd = 1 + 51.2;
+      this.src.connect(this.gain); this.src.start(0, 1);
+    } catch (e) {
+      this.useEl = true; this.el.volume = 0.5;
+      if (this.on) this.el.play().catch(() => {});
+    }
+  },
+  stop(){
+    this.on = false; this.ui();
+    if (this.src) { try { this.src.stop(); } catch {} this.src = null; }
+    this.el.pause();
+  },
+  toggle(){ this.on ? this.stop() : this.start(); },
+  ui(){ this.btn.textContent = this.on ? "♪ Music: on" : "♪ Music: off"; this.btn.setAttribute("aria-pressed", this.on); },
+};
+Music.btn.onclick = () => Music.toggle();
+
+// water pouring into a mug: a real recording (public domain, Wikimedia Commons:
+// "Pouring water in mug in sink.ogg"). Only the steady middle of each pour is used, so the
+// pitch never climbs; the pieces are crossfaded into one seamless, never-ending loop.
+const FX = {
+  on: true, src: null, gain: null, loading: null, btn: document.getElementById("sfxBtn"),
+  SEGMENTS: [[4.0, 6.2], [13.5, 16.3]],   // seconds in the recording where the pour is steady
+  load(c){
+    if (!this.loading) this.loading = (async () => {
+      const r = await fetch("audio/pour-source.ogg");
+      if (!r.ok) throw new Error("fetch failed");
+      const rec = await c.decodeAudioData(await r.arrayBuffer());
+      const sr = rec.sampleRate, d = rec.getChannelData(0), xf = Math.floor(sr * 0.3);
+      const pieces = this.SEGMENTS.map(([a, b]) => {
+        const p = d.slice(Math.floor(a * sr), Math.floor(b * sr));
+        let e = 0; for (const v of p) e += v * v;
+        const g = 0.1 / Math.sqrt(e / p.length);          // match loudness between pours
+        return p.map(v => Math.tanh(v * g / 0.3) * 0.3);  // tame the sharp splash spikes
+      });
+      const total = pieces.reduce((s, p) => s + p.length - xf, 0);
+      const out = c.createBuffer(1, total, sr), o = out.getChannelData(0);
+      let pos = 0;
+      for (const p of pieces) {                           // equal-power crossfades, wrapping at the end
+        for (let i = 0; i < p.length; i++) {
+          let w = 1;
+          if (i < xf) w = Math.sin(Math.PI / 2 * i / xf);
+          else if (i >= p.length - xf) w = Math.cos(Math.PI / 2 * (i - (p.length - xf)) / xf);
+          o[(pos + i) % total] += p[i] * w;
+        }
+        pos += p.length - xf;
+      }
+      return out;
+    })();
+    return this.loading;
+  },
+  async start(){
+    const c = audioCtx(); if (!c || !this.on || this.src) return;
+    let buf;
+    try { buf = await this.load(c); } catch { return; }
+    if (!this.on || this.src) return;                     // turned off (or started) while loading
+    const src = c.createBufferSource(); src.buffer = buf; src.loop = true;
+    const g = c.createGain(); g.gain.value = 0;
+    src.connect(g).connect(c.destination);
+    g.gain.setTargetAtTime(0.1125, c.currentTime, 0.3);
+    src.start();
+    this.src = src; this.gain = g;
+  },
+  stop(){
+    if (!this.src) return;
+    const c = audioCtx();
+    this.gain.gain.setTargetAtTime(0, c.currentTime, 0.1);
+    try { this.src.stop(c.currentTime + 0.6); } catch {}
+    this.src = null; this.gain = null;
+  },
+  toggle(){
+    this.on = !this.on; this.on ? this.start() : this.stop();
+    this.btn.textContent = this.on ? "💧 Sounds: on" : "💧 Sounds: off"; this.btn.setAttribute("aria-pressed", this.on);
+  },
+};
+FX.btn.onclick = () => FX.toggle();
+
+/* ---------- cursor: yellow stream from the pointer tip ---------- */
+const Pee = { clear(){} };
+(() => {
+  if (!matchMedia("(pointer: fine)").matches) return;   // mouse/trackpad only
+  const cv = document.getElementById("stream"), g = cv.getContext("2d");
+  let W = 0, H = 0, dpr = 1, mx = -100, my = -100, vx = 0, inside = false, parts = [], landed = [], flow = 1;
+  Pee.clear = () => { parts = []; landed = []; };          // fresh, dry floor for every new scene
+  // people standing at urinals hide the stream: same shapes as PERSON_SVG (viewBox 100 x 180)
+  const HEAD = new Path2D(), BODY = new Path2D("M22 186 V96 Q22 66 50 64 Q78 66 78 96 V186 Z");
+  HEAD.arc(50, 40, 16, 0, Math.PI * 2);
+  function hideBehindPeople(){
+    const people = document.querySelectorAll(".person");
+    if (!people.length) return;
+    g.save();
+    g.globalCompositeOperation = "destination-out";
+    for (const el of people) {
+      const r = el.getBoundingClientRect(), s = r.width / 100;
+      g.setTransform(dpr * s, 0, 0, dpr * s, dpr * r.left, dpr * r.top);
+      g.fill(HEAD); g.fill(BODY);
+    }
+    g.restore();
+  }
+  const land = (x, y, born, drain) => landed.push({ x, y, born, drain, r: 1.4 + Math.random() * 1.2 });
+  // the surfaces the stream can hit, in viewport coordinates
+  function surfaces(){
+    const bowls = [...document.querySelectorAll(".urinal svg:not(.person), .urinal img")].map(el => {
+      const r = el.getBoundingClientRect();            // bowl area of the drawn urinal (viewBox 100 x 180)
+      return { l: r.left + r.width * 0.26, r: r.left + r.width * 0.74,
+               t: r.top + r.height * (46 / 180), b: r.top + r.height * (152 / 180), drain: r.top + r.height * (138 / 180) };
+    });
+    const f = document.querySelector(".floor"), fr = f && f.getBoundingClientRect();
+    return { bowls, floor: fr && fr.height ? { l: fr.left, r: fr.right, t: fr.top } : null };
+  }
+  function size(){ dpr = devicePixelRatio || 1; W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0); }
+  size(); addEventListener("resize", size);
+  addEventListener("pointermove", e => { if (e.pointerType !== "mouse") return; vx = vx * 0.6 + (e.clientX - mx) * 0.4; mx = e.clientX; my = e.clientY; inside = true; });
+  document.addEventListener("pointerleave", () => inside = false);
+  addEventListener("blur", () => inside = false);
+  function frame(){
+    // flow pulses a little so the stream isn't perfectly steady
+    flow += (Math.random() - 0.5) * 0.1; flow = Math.min(1.15, Math.max(0.85, flow));
+    if (inside && !document.hidden) {
+      const n = Math.round(2 * flow);
+      for (let k = 0; k < n; k++) {
+        const a = -2.35 + (Math.random() - 0.5) * 0.12;                 // up-left, the way the arrow points
+        const sp = 1.1 * flow + Math.random() * 0.2;
+        parts.push({ x: mx + 1, y: my + 1, px: mx + 1, py: my + 1, vx: Math.cos(a) * sp + vx * 0.15, vy: Math.sin(a) * sp, life: 0,
+          depth: 2 + Math.random() * 18 });   // where on the floor's depth this drop will land
+      }
+    }
+    vx *= 0.85;
+    g.clearRect(0, 0, W, H);
+    g.lineCap = "round";
+    const now = performance.now(), S = surfaces();
+    for (const p of parts) {
+      p.px = p.x; p.py = p.y; p.vy += 0.05; p.x += p.vx; p.y += p.vy; p.life++;
+      // inside a urinal bowl: it lands there and slowly runs down toward the drain
+      const bowl = S.bowls.find(b => p.x >= b.l && p.x <= b.r && p.y >= b.t && p.y <= b.b);
+      if (bowl) { land(p.x, p.y, now, bowl.drain); p.dead = true; continue; }
+      // otherwise it lands on the restroom floor (spread across its depth), or the bottom of the window
+      const f = S.floor;
+      if (f && p.vy > 0 && p.x >= f.l && p.x <= f.r && p.py < f.t + p.depth && p.y >= f.t + p.depth) {
+        land(p.x, f.t + p.depth, now, 0); p.dead = true; continue;
+      }
+      if (p.y >= H - 2) { land(p.x, H - 2, now, 0); p.dead = true; }
+    }
+    parts = parts.filter(p => !p.dead && p.life < 600 && p.x > -20 && p.x < W + 20);
+    if (parts.length > 800) parts.splice(0, parts.length - 800);
+
+    // join neighbouring drops into one continuous stream; it breaks up where drops drift apart
+    g.strokeStyle = "rgba(242, 196, 34, 0.85)"; g.lineWidth = 2.6;
+    g.beginPath();
+    for (let k = 0; k < parts.length; k++) {
+      const p = parts[k], q = parts[k - 1];
+      if (q && Math.hypot(p.x - q.x, p.y - q.y) < 10) g.lineTo(p.x, p.y);
+      else { g.moveTo(p.px, p.py); g.lineTo(p.x, p.y); }
+    }
+    g.stroke();
+
+    // landed drops: stay for 3 s, then fade out over 2.5 s
+    for (const d of landed) {
+      const age = now - d.born;
+      if (d.drain && d.y < d.drain) d.y += 0.2;
+      const a = age < 3000 ? 0.85 : 0.85 * (1 - (age - 3000) / 2500);
+      if (a <= 0) { d.dead = true; continue; }
+      g.fillStyle = `rgba(242, 196, 34, ${a})`;
+      g.beginPath(); g.arc(d.x, d.y, d.r, 0, 6.2832); g.fill();
+    }
+    landed = landed.filter(d => !d.dead);
+    if (landed.length > 2500) landed.splice(0, landed.length - 2500);
+    hideBehindPeople();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+
+showFooter();
+renderIntro();
+</script>
+</body>
+</html>

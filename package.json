@@ -1,0 +1,15 @@
+{
+  "name": "pick-your-urinal",
+  "private": true,
+  "type": "module",
+  "description": "Pick which urinal you'd use, then see what everyone else picked.",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "1.2.1"
+  }
+}
