@@ -3,3 +3,6 @@ data/
 .vercel/
 .env*
 audio/lobby-loop.wav
+
+.vercel
+.env*

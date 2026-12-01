@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Pick which urinal you'd use, then see what everyone else picked.",
   "scripts": {
-    "start": "node server.mjs"
+    "dev": "node server.mjs"
   },
   "engines": {
     "node": ">=22.13"
