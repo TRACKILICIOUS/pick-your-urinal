@@ -497,7 +497,7 @@ const FX = {
     const src = c.createBufferSource(); src.buffer = buf; src.loop = true;
     const g = c.createGain(); g.gain.value = 0;
     src.connect(g).connect(c.destination);
-    g.gain.setTargetAtTime(0.1125, c.currentTime, 0.3);
+    g.gain.setTargetAtTime(0.05625, c.currentTime, 0.3);
     src.start();
     this.src = src; this.gain = g;
   },

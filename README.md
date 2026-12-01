@@ -23,7 +23,7 @@ Open http://localhost:5178. Local votes are stored in `data/votes.db` (git-ignor
 | Path | What it is |
 | --- | --- |
 | `index.html` | The whole game (layout, levels, stats, sound, cursor stream, sharing) |
-| `results.html` | Live results page (`/results`): every situation, with the share of picks per urinal |
+| `results.html` | Live results page (`/results`): a tree per restroom, from the first pick down, with the share of picks per urinal |
 | `server.mjs` | Local server + SQLite vote database |
 | `api/`, `lib/db.js` | Vercel functions + Postgres |
 | `audio/lobby-loop.mp3` | Original 51.2 s bossa-lounge loop, padded 1 s each side for gapless looping |
