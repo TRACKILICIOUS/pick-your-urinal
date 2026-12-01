@@ -1,4 +1,4 @@
-// POST /api/answer  { player, usesUrinals: "yes" | "sometimes" | "no" }  (answer to the opening question)
+// POST /api/answer  { player, usesUrinals: "yes" | "no" }  (answer to the opening question)
 import { sql, ensureTable, URINAL_ANSWERS } from "../lib/db.js";
 
 export default async function handler(req, res) {

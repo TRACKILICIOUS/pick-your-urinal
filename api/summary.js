@@ -1,4 +1,4 @@
-// GET /api/summary  ->  { total, players, rows: [{ level, occupied, choice, n }], usesUrinals: { yes, sometimes, no } }
+// GET /api/summary  ->  { total, players, rows: [{ level, occupied, choice, n }], usesUrinals: { yes, no } }
 // Aggregated counts only (no player ids), used by results.html.
 import { sql, ensureTable } from "../lib/db.js";
 

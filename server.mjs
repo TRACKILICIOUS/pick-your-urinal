@@ -26,7 +26,7 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS votes_situation ON votes(level, occupied);
   CREATE TABLE IF NOT EXISTS players (
     player       TEXT PRIMARY KEY,
-    uses_urinals TEXT NOT NULL,   -- answer to "Do you usually use bathrooms with urinals?": yes | sometimes | no
+    uses_urinals TEXT NOT NULL,   -- answer to "Do you usually use bathrooms with urinals?": yes | no
     answered_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
   );
 `);
@@ -35,7 +35,7 @@ const qInsert = db.prepare("INSERT INTO votes (player, level, occupied, choice) 
 const qAll = db.prepare("SELECT v.id, v.created_at, v.player, p.uses_urinals, v.level, v.occupied, v.choice FROM votes v LEFT JOIN players p USING (player) ORDER BY v.id");
 const qAnswer = db.prepare("INSERT INTO players (player, uses_urinals) VALUES (?, ?) ON CONFLICT(player) DO UPDATE SET uses_urinals = excluded.uses_urinals, answered_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')");
 const qAnswers = db.prepare("SELECT uses_urinals AS a, COUNT(*) AS n FROM players GROUP BY uses_urinals");
-const URINAL_ANSWERS = ["yes", "sometimes", "no"];
+const URINAL_ANSWERS = ["yes", "no"];
 const qTotal = db.prepare("SELECT COUNT(*) AS total, COUNT(DISTINCT player) AS players FROM votes");
 const qGroups = db.prepare("SELECT level, occupied, choice, COUNT(*) AS n FROM votes GROUP BY level, occupied, choice");
 

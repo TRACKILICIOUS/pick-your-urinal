@@ -214,8 +214,8 @@ function render(){
     [fmt(data.players), "players"],
     [fmt(games), "full games finished"],
     ...(() => {
-      const u = data.usesUrinals || {}, t = (u.yes || 0) + (u.sometimes || 0) + (u.no || 0);
-      return t ? [[`${pct(u.yes || 0, t)}%`, `usually use urinals (${pct(u.sometimes || 0, t)}% sometimes, ${pct(u.no || 0, t)}% no; ${fmt(t)} answered)`]] : [];
+      const u = data.usesUrinals || {}, t = (u.yes || 0) + (u.no || 0);
+      return t ? [[`${pct(u.yes || 0, t)}%`, `usually use urinals (${fmt(t)} answered)`]] : [];
     })(),
   ].map(([v, k]) => `<div class="tile"><div class="v">${v}</div><div class="k">${k}</div></div>`).join("");
 
