@@ -123,6 +123,12 @@ h1{font-size:clamp(22px,4vw,30px)}
 .ask p{margin:0 0 12px;color:var(--ink);font-size:17px}
 .ask-row{display:flex;gap:8px;justify-content:center}
 .ask-row .primary{margin:0;flex:1 1 0;min-width:0}
+.groupbar{background:#e3f3f1;border:1px solid #bfe1dc;border-radius:12px;padding:10px 12px;margin:0 auto 16px !important;max-width:560px !important;color:var(--ink) !important;font-size:14px}
+.name-input{width:100%;font:inherit;padding:11px 12px;border:1px solid var(--panel-line);border-radius:12px;margin:0 0 6px}
+.group-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:6px 0 4px}
+.group-actions .primary{margin:0}
+.gm{margin-top:10px}
+.gname{font-weight:600;font-size:14px;margin-bottom:4px}
 .share-row{display:flex;gap:8px;flex-wrap:wrap}
 .share-row input,.share-link{flex:1 1 180px;min-width:0;font:inherit;padding:11px 12px;border:1px solid var(--panel-line);border-radius:12px;background:#fff;color:var(--ink)}
 .share-row .primary{margin:0}
@@ -272,7 +278,7 @@ const STALL_CLOSED_SVG = `
   <path d="M24 310 Q24 304 31 304 H38 V319 H22 Q20 319 20 316 Q20 310 24 310 Z" fill="#1d2b2a"/>
   <path d="M76 310 Q76 304 69 304 H62 V319 H78 Q80 319 80 316 Q80 310 76 310 Z" fill="#1d2b2a"/>
 </svg>`;
-const art = () => MODE === "stall" ? STALL_SVG : URINAL_SVG;
+const art = (mode = MODE) => mode === "stall" ? STALL_SVG : URINAL_SVG;
 const urinalArt = () => MODE === "stall" ? STALL_SVG : URINAL_IMG ? `<img src="${URINAL_IMG}" alt="">` : URINAL_SVG;
 const PERSON_SVG = you => `
 <svg class="person${you ? " you" : ""}" viewBox="0 0 100 180" aria-hidden="true">
@@ -287,15 +293,21 @@ let lv = 0, occupied = [], choice = null, baseCounts = null, history = [], savin
 const urinalCount = l => [...l.layout].filter(c => c === "u").length;
 const topOf = c => +Object.keys(c).reduce((a, b) => c[a] >= c[b] ? a : b);
 
-function renderIntro(){
+function renderIntro(notice = ""){
+  const n = group?.members?.length || 0;
   app.innerHTML = `
   <section class="card center">
+    ${notice ? `<p class="groupbar">${esc(notice)}</p>` : ""}
+    ${group ? `<p class="groupbar">Playing with <b>${esc(group.name)}</b> · ${n} ${n === 1 ? "person has" : "people have"} played.
+      Finish the game to add your picks, then see everyone's together.${n ? ` <a href="#" id="peekGroup">See the group so far</a>` : ""}</p>` : ""}
     <div class="level-tag">A very serious social experiment</div>
     <h2>Where do you go?</h2>
     <p>You'll walk into a series of restrooms, from 2 spots up to 6. Pick where you'd go and see what everyone else chose. Then the next person walks in, until only one spot is left. The door is always on the left.</p>
     <div class="ask">
       <h3>First, a quick question</h3>
       <p>Do you usually use bathrooms with urinals?</p>
+      ${group ? `<input id="myName" class="name-input" maxlength="24" placeholder="Your name (shown to the group)" autocomplete="off" value="${esc(myName())}">
+        <p id="nameMsg" class="hint" aria-live="polite"></p>` : ""}
       <div class="ask-row">
         <button class="primary" data-a="yes">Yes</button>
         <button class="primary" data-a="no">No</button>
@@ -304,7 +316,13 @@ function renderIntro(){
     ${loadLast() ? `<button class="pill" id="lastBtn" style="margin-top:18px">See your last results</button>` : ""}
   </section>`;
   document.getElementById("lastBtn")?.addEventListener("click", () => { history = []; renderSummary(loadLast()); scrollTo(0, 0); });
+  document.getElementById("peekGroup")?.addEventListener("click", e => { e.preventDefault(); renderGroup(); });
   app.querySelectorAll(".ask [data-a]").forEach(b => b.onclick = () => {
+    if (group) {
+      const nm = document.getElementById("myName").value.trim();
+      if (!nm) { document.getElementById("nameMsg").textContent = "Add your name so the group knows which picks are yours."; document.getElementById("myName").focus(); return; }
+      setMyName(nm);
+    }
     Stats.answer(b.dataset.a);
     setMode(b.dataset.a === "no" ? "stall" : "urinal");
     Music.start(); FX.start(); startLevel(0);
@@ -427,12 +445,12 @@ async function confirmPick(){
 /* ---------- end of game: drawn results, and a share link that shows the same pick order to anyone ---------- */
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // small drawing of a restroom with numbered picks; picks = [{ i: index, cls, tip }] in pick order
-function miniRoom(L, picks){
-  let idx = 0, html = `<div class="mini ${MODE}"><div class="mwall"><div class="mdoor"></div>`;
+function miniRoom(L, picks, mode = MODE){
+  let idx = 0, html = `<div class="mini ${mode}"><div class="mwall"><div class="mdoor"></div>`;
   for (const ch of L.layout) {
     if (ch === "|") { html += `<div class="mpillar"></div>`; continue; }
     const i = idx++, k = picks.findIndex(p => p.i === i);
-    html += `<div class="mslot">${art()}${k >= 0 ? `<span class="badge ${picks[k].cls}" title="${esc(picks[k].tip)}" tabindex="0">${k + 1}</span>` : ""}</div>`;
+    html += `<div class="mslot">${art(mode)}${k >= 0 ? `<span class="badge ${picks[k].cls}" title="${esc(picks[k].tip)}" tabindex="0">${k + 1}</span>` : ""}</div>`;
   }
   return html + `</div><div class="mfloor"></div></div>`;
 }
@@ -515,6 +533,7 @@ function renderSummary(saved){
     <h2>You matched the crowd ${score}% of the time</h2>
     <p>${verdictOf(score)} The last ${NOUN} in each room doesn't count, since there was no choice.</p>
     ${resultsBody(rooms, "you")}
+    ${groupBox(rooms)}
     <div class="share">
       <h3>Share your picks</h3>
       <p>Sends a link to a page showing the order you filled every room, with a button to play the game.</p>
@@ -526,6 +545,7 @@ function renderSummary(saved){
     ${Stats.online ? `<a class="pill" href="${esc(resultsUrl)}" style="text-decoration:none;margin-left:6px">See everyone's results</a>` : ""}
   </section>`;
   wireBadges();
+  wireGroupBox(rooms);
   document.getElementById("againBtn").onclick = () => { history = []; startLevel(0); };
   document.getElementById("shareBtn").onclick = async () => {
     const text = `I matched the crowd ${score}% of the time in Pick Your ${NOUN === "stall" ? "Stall" : "Urinal"}. Here's the order I'd pick, then try it yourself.`;
@@ -558,6 +578,151 @@ function renderShared(){
     setMode("urinal");
     renderIntro();
     scrollTo(0, 0);
+  };
+}
+
+/* ---------- groups: friends play from one link and see everyone's pick order together ----------
+   Every pick is still saved as a normal vote; the group only keeps each member's finished pick order. */
+const GROUP_ID = (id => /^[a-z0-9]{8}$/.test(id) ? id : null)(new URLSearchParams(location.search).get("g") || "");
+let group = null, groupTimer = null;
+const myName = () => { try { return localStorage.getItem("urinal-name") || ""; } catch { return ""; } };
+const setMyName = n => { try { localStorage.setItem("urinal-name", n); } catch {} };
+const joinedGroups = () => { try { return JSON.parse(localStorage.getItem("urinal-groups")) || {}; } catch { return {}; } };
+const markJoined = id => { const j = joinedGroups(); j[id] = Date.now(); try { localStorage.setItem("urinal-groups", JSON.stringify(j)); } catch {} };
+const groupUrl = id => `${location.origin}${location.pathname}?g=${id}`;
+
+const Groups = {
+  async get(id){
+    const r = await fetch(`api/group?id=${encodeURIComponent(id)}`, { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  },
+  async create(name){
+    const r = await fetch("api/group", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
+    if (!r.ok) throw new Error(r.status);
+    return (await r.json()).id;
+  },
+  async join(id, name, code){
+    const r = await fetch("api/group-join", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, player: Stats.player, name, code }) });
+    if (!r.ok) throw new Error(r.status);
+    markJoined(id);
+  },
+};
+
+async function shareLink(url, title, text, msgEl, boxEl){
+  if (boxEl) { boxEl.value = url; boxEl.hidden = false; }
+  if (navigator.share) {
+    try { await navigator.share({ title, text, url }); msgEl.textContent = "Shared."; return; }
+    catch (e) { if (e.name === "AbortError") return; }
+  }
+  try { await navigator.clipboard.writeText(url); msgEl.textContent = "Link copied. Send it to your group."; }
+  catch { boxEl?.select(); msgEl.textContent = "Copy this link and send it to your group."; }
+}
+
+// opening a ?g= link: the group page if this browser already played in it, otherwise the intro
+async function openGroup(){
+  app.innerHTML = `<section class="card center"><p class="hint">Loading the group…</p></section>`;
+  try { group = await Groups.get(GROUP_ID); }
+  catch {
+    group = null;
+    window.history.replaceState(null, "", location.pathname);
+    renderIntro("That group link didn't work. It may be mistyped. You can still play on your own.");
+    return;
+  }
+  if (joinedGroups()[GROUP_ID]) renderGroup(); else renderIntro();
+}
+
+// what the group sees: for every room, each member's pick order side by side
+async function renderGroup(){
+  clearInterval(groupTimer);
+  Pee.clear();
+  try { group = await Groups.get(GROUP_ID); } catch {}
+  if (!group) { renderIntro(); return; }
+  setMode("urinal");
+  const members = group.members.map(m => ({ ...m, res: decodeShare(m.code) })).filter(m => m.res);
+  const played = !!joinedGroups()[GROUP_ID];
+  const cards = ROOMS.map(L => {
+    const rows = [], firsts = {};
+    for (const m of members) {
+      const list = roomsFor(m.res.mode), k = list.findIndex(r => r.id === L.id);
+      if (k < 0) continue;                                // stall players have no Split Four
+      const picks = m.res.rooms[k];
+      firsts[picks[0].i] = (firsts[picks[0].i] || 0) + 1;
+      rows.push(`<div class="gm"><div class="gname">${esc(m.name)}${m.res.mode === "stall" ? ' <span class="hint">· stalls</span>' : ""}</div>
+        ${miniRoom(L, picks.map((p, j) => ({ i: p.i, cls: "", tip: `${m.name}, pick ${j + 1}: #${p.i + 1}` })), m.res.mode)}</div>`);
+    }
+    if (!rows.length) return "";
+    const fp = Object.entries(firsts).sort((a, b) => b[1] - a[1]).map(([i, n]) => `#${+i + 1} <b>×${n}</b>`).join(" · ");
+    return `<div class="rcard"><h4>${esc(L.name)}</h4><div class="rlabel">First picks: ${fp}</div>${rows.join("")}<p class="rtip hint" aria-live="polite"></p></div>`;
+  }).join("");
+
+  app.innerHTML = `
+  <section class="card center">
+    <div class="level-tag">Group</div>
+    <h2>${esc(group.name)}</h2>
+    <p>${members.length ? `${members.length} ${members.length === 1 ? "person has" : "people have"} played. Numbers show the order each person filled the room.` : "Nobody has finished a game in this group yet."}</p>
+    <div class="group-actions">
+      <button class="primary" id="inviteBtn">Invite people</button>
+      <button class="pill" id="groupPlayBtn">${played ? "Play again" : "Play and add your picks"}</button>
+    </div>
+    <input id="inviteLink" class="share-link" readonly hidden aria-label="Group link">
+    <p id="inviteMsg" class="hint" aria-live="polite"></p>
+    ${cards ? `<div class="rgrid">${cards}</div>` : ""}
+    <p class="hint">This page updates every 30 seconds as people finish.</p>
+  </section>`;
+  if (cards) wireBadges();
+  document.getElementById("inviteBtn").onclick = () => shareLink(groupUrl(GROUP_ID), `Pick Your Urinal: ${group.name}`,
+    `Play Pick Your Urinal with "${group.name}", then see everyone's picks together.`,
+    document.getElementById("inviteMsg"), document.getElementById("inviteLink"));
+  document.getElementById("groupPlayBtn").onclick = () => { clearInterval(groupTimer); history = []; renderIntro(); scrollTo(0, 0); };
+  groupTimer = setInterval(() => { if (!document.hidden && app.querySelector("#inviteBtn")) renderGroup(); else clearInterval(groupTimer); }, 30000);
+}
+
+// end-of-game box: join the group you came from, or start a new one
+function groupBox(rooms){
+  if (!Stats.online) return "";
+  if (group) return `
+    <div class="share group-box">
+      <h3>${esc(group.name)}</h3>
+      <p id="groupMsg">Adding your picks to the group…</p>
+      <button class="primary" id="seeGroupBtn">See the group's picks →</button>
+    </div>`;
+  return `
+    <div class="share group-box">
+      <h3>Compare with a group</h3>
+      <p>Start a group and send the link around. Everyone who plays from it shows up on one page, so you can compare picks together.</p>
+      <div class="share-row">
+        <input id="groupName" maxlength="40" placeholder="Group name, e.g. Office crew" autocomplete="off">
+        <input id="groupMe" maxlength="24" placeholder="Your name" autocomplete="off" value="${esc(myName())}">
+        <button class="primary" id="startGroupBtn">Start a group</button>
+      </div>
+      <p id="groupMsg" class="hint" aria-live="polite"></p>
+    </div>`;
+}
+function wireGroupBox(rooms){
+  const msg = document.getElementById("groupMsg");
+  if (!msg) return;
+  const code = encodeShare(rooms);
+  if (group) {
+    const id = group.id;
+    Groups.join(id, myName(), code)
+      .then(() => { msg.textContent = "Your picks are in the group."; })
+      .catch(() => { msg.textContent = "Couldn't add your picks to the group right now. Your votes are still saved."; });
+    document.getElementById("seeGroupBtn").onclick = () => { window.history.replaceState(null, "", `?g=${id}`); renderGroup(); scrollTo(0, 0); };
+    return;
+  }
+  document.getElementById("startGroupBtn").onclick = async e => {
+    const me = document.getElementById("groupMe").value.trim();
+    if (!me) { msg.textContent = "Add your name so the group knows which picks are yours."; document.getElementById("groupMe").focus(); return; }
+    setMyName(me);
+    e.target.disabled = true; msg.textContent = "Starting the group…";
+    try {
+      const id = await Groups.create(document.getElementById("groupName").value.trim());
+      await Groups.join(id, me, code);
+      window.history.replaceState(null, "", `?g=${id}`);
+      location.reload();   // reopen as a group page (GROUP_ID comes from the address)
+    } catch { e.target.disabled = false; msg.textContent = "Couldn't start a group right now. Try again in a moment."; }
   };
 }
 
@@ -781,7 +946,7 @@ const Pee = { clear(){} };
 })();
 
 showFooter();
-if (shared) renderShared(); else renderIntro();
+if (shared) renderShared(); else if (GROUP_ID && Stats.online) openGroup(); else renderIntro();
 </script>
 </body>
 </html>

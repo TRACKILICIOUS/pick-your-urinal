@@ -4,6 +4,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { cleanText, validGroupId, validResultCode, newGroupId, MAX_MEMBERS } from "./lib/group-rules.js";
 
 const ROOT = import.meta.dirname;
 const PORT = Number(process.env.PORT) || 5178;
@@ -30,6 +31,20 @@ db.exec(`
     uses_urinals TEXT NOT NULL,   -- answer to "Do you usually use bathrooms with urinals?": yes | no
     answered_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
   );
+  -- groups compare finished pick orders; every pick is still saved in votes as usual
+  CREATE TABLE IF NOT EXISTS groups (
+    id         TEXT PRIMARY KEY,
+    name       TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE TABLE IF NOT EXISTS group_members (
+    group_id   TEXT NOT NULL REFERENCES groups(id),
+    player     TEXT NOT NULL,
+    name       TEXT NOT NULL,
+    code       TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    PRIMARY KEY (group_id, player)
+  );
 `);
 const qCounts = db.prepare("SELECT choice, COUNT(*) AS n FROM votes WHERE level = ? AND occupied = ? GROUP BY choice");
 const qInsert = db.prepare("INSERT INTO votes (player, level, occupied, choice) VALUES (?, ?, ?, ?)");
@@ -37,6 +52,13 @@ const qAll = db.prepare("SELECT v.id, v.created_at, v.player, p.uses_urinals, v.
 const qAnswer = db.prepare("INSERT INTO players (player, uses_urinals) VALUES (?, ?) ON CONFLICT(player) DO UPDATE SET uses_urinals = excluded.uses_urinals, answered_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')");
 const qAnswers = db.prepare("SELECT uses_urinals AS a, COUNT(*) AS n FROM players GROUP BY uses_urinals");
 const URINAL_ANSWERS = ["yes", "no"];
+const qGroup = db.prepare("SELECT id, name FROM groups WHERE id = ?");
+const qGroupNew = db.prepare("INSERT INTO groups (id, name) VALUES (?, ?)");
+const qMembers = db.prepare("SELECT name, code, updated_at AS updatedAt FROM group_members WHERE group_id = ? ORDER BY updated_at");
+const qMemberCount = db.prepare("SELECT COUNT(*) AS n FROM group_members WHERE group_id = ?");
+const qMember = db.prepare("SELECT 1 AS x FROM group_members WHERE group_id = ? AND player = ?");
+const qJoin = db.prepare(`INSERT INTO group_members (group_id, player, name, code) VALUES (?, ?, ?, ?)
+  ON CONFLICT(group_id, player) DO UPDATE SET name = excluded.name, code = excluded.code, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')`);
 const qTotal = db.prepare("SELECT COUNT(*) AS total, COUNT(DISTINCT player) AS players FROM votes");
 const qKinds = db.prepare("SELECT CASE WHEN level LIKE 's%' THEN 'stall' ELSE 'urinal' END AS k, COUNT(*) AS total, COUNT(DISTINCT player) AS players FROM votes GROUP BY k");
 const qGroups = db.prepare("SELECT level, occupied, choice, COUNT(*) AS n FROM votes GROUP BY level, occupied, choice");
@@ -92,6 +114,29 @@ async function handle(req, res) {
   }
 
   if (url.pathname === "/api/summary" && req.method === "GET") return send(res, 200, { ...qTotal.get(), rows: qGroups.all(), kinds: Object.fromEntries(qKinds.all().map(r => [r.k, { total: r.total, players: r.players }])), usesUrinals: Object.fromEntries(qAnswers.all().map(r => [r.a, r.n])) });
+
+  if (url.pathname === "/api/group" && req.method === "GET") {
+    const id = url.searchParams.get("id") || "";
+    if (!validGroupId(id)) return send(res, 400, { error: "bad group id" });
+    const g = qGroup.get(id);
+    if (!g) return send(res, 404, { error: "no such group" });
+    return send(res, 200, { id: g.id, name: g.name, members: qMembers.all(id) });
+  }
+  if (url.pathname === "/api/group" && req.method === "POST") {
+    let b; try { b = JSON.parse(await readBody(req)); } catch { b = {}; }
+    const id = newGroupId();
+    qGroupNew.run(id, cleanText(b?.name, 40) || "Our group");
+    return send(res, 201, { id });
+  }
+  if (url.pathname === "/api/group-join" && req.method === "POST") {
+    let b; try { b = JSON.parse(await readBody(req)); } catch { return send(res, 400, { error: "bad json" }); }
+    const player = typeof b?.player === "string" ? b.player.slice(0, 64) : "";
+    if (!validGroupId(b?.id) || !player || !validResultCode(b?.code)) return send(res, 400, { error: "invalid" });
+    if (!qGroup.get(b.id)) return send(res, 404, { error: "no such group" });
+    if (!qMember.get(b.id, player) && qMemberCount.get(b.id).n >= MAX_MEMBERS) return send(res, 409, { error: "group is full" });
+    qJoin.run(b.id, player, cleanText(b?.name, 24) || "Anonymous", b.code);
+    return send(res, 201, { ok: true });
+  }
 
   if (url.pathname === "/api/answer" && req.method === "POST") {
     let b;

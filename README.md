@@ -1,6 +1,6 @@
 # Pick Your Urinal
 
-A web game: it starts by asking "Do you usually use bathrooms with urinals?". Players who say yes walk into 6 restrooms of urinals (2 to 6); players who say no get toilet stalls, doors open (same rooms minus the Split Four). They pick where they'd go, one person at a time. Picks are final, and the last spot in each room fills itself since there is no choice left. After each pick you see what percentage of everyone else chose each spot. Urinal and stall votes are stored separately (stall rooms use level ids `s2`..`s6`) and shown separately on the results page. At the end you can share a link (`?r=...`) that shows the order you filled every room, with a button to play.
+A web game: it starts by asking "Do you usually use bathrooms with urinals?". Players who say yes walk into 6 restrooms of urinals (2 to 6); players who say no get toilet stalls, doors open (same rooms minus the Split Four). They pick where they'd go, one person at a time. Picks are final, and the last spot in each room fills itself since there is no choice left. After each pick you see what percentage of everyone else chose each spot. Urinal and stall votes are stored separately (stall rooms use level ids `s2`..`s6`) and shown separately on the results page. At the end you can share a link (`?r=...`) that shows the order you filled every room, with a button to play. **Groups:** from the end screen anyone can start a group (`?g=<id>`); everyone who plays from that link is added to one page that shows each person's pick order per room. Picks are still saved as normal votes; the group only keeps each member's name and finished pick order (`groups`, `group_members` tables).
 
 ## Run it locally
 
@@ -25,7 +25,7 @@ Open http://localhost:5178. Local votes are stored in `data/votes.db` (git-ignor
 | `index.html` | The whole game (layout, levels, stats, sound, cursor stream, sharing) |
 | `results.html` | Live results page (`/results`): a tree per restroom, from the first pick down, with the share of picks per urinal |
 | `server.mjs` | Local server + SQLite vote database |
-| `api/`, `lib/db.js` | Vercel functions + Postgres (`votes` table for picks, `players` table for the opening "Do you usually use bathrooms with urinals?" answer, included in the CSV export) |
+| `api/`, `lib/db.js`, `lib/group-rules.js` | Vercel functions + Postgres (`votes` table for picks, `players` table for the opening "Do you usually use bathrooms with urinals?" answer, included in the CSV export) |
 | `audio/lobby-loop.mp3` | Original 51.2 s bossa-lounge loop, padded 1 s each side for gapless looping |
 | `audio/make_music.py` | Synthesizes `lobby-loop.wav` (`python make_music.py lobby-loop.wav`) |
 | `audio/encode-mp3.mjs` | Turns the WAV into the padded MP3 (needs `@breezystack/lamejs`) |
