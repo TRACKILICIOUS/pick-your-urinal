@@ -42,7 +42,8 @@ h1{font-size:clamp(22px,4vw,30px)}
 .door .slab{width:100%;height:calc(var(--u) * 3.1);background:var(--door);border:4px solid var(--door-dark);border-bottom:0;border-radius:6px 6px 0 0;position:relative}
 .door .slab::after{content:"";position:absolute;right:8px;top:52%;width:7px;height:7px;border-radius:50%;background:#e5c07b}
 .door .sign{position:absolute;top:12%;left:50%;transform:translateX(-50%);background:#fff;color:var(--ink);font:700 10px Fredoka,sans-serif;padding:2px 5px;border-radius:4px;letter-spacing:.05em}
-.slot{flex:0 0 var(--u);min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;position:relative}
+.slot{flex:0 0 var(--u);min-width:0;margin:0 auto;  /* auto margins spread the urinals evenly across the wall after the door */
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-end;position:relative}
 .holder{position:relative;width:100%}
 .pillar{flex:0 0 calc(var(--u) * .35);align-self:stretch;background:repeating-linear-gradient(90deg,#c3d3d1 0 3px,#d9e5e3 3px 8px);border-radius:4px 4px 0 0}
 .urinal{width:100%;border:0;background:none;padding:0;position:relative;display:block;border-radius:12px;transition:transform .15s}
@@ -91,7 +92,7 @@ h1{font-size:clamp(22px,4vw,30px)}
 .mini{container-type:inline-size;border-radius:8px;overflow:hidden;border:1px solid var(--panel-line)}
 .mwall{--u:min(34px,calc((100cqw - 14px) / 9.5));background:var(--tile);display:flex;align-items:flex-end;gap:calc(var(--u) * .3);padding:16px 6px 0}
 .mdoor{flex:0 0 auto;width:calc(var(--u) * 1.4);height:calc(var(--u) * 3.1);background:var(--door);border:2px solid var(--door-dark);border-bottom:0;border-radius:3px 3px 0 0;margin-right:calc(var(--u) * .3)}
-.mslot{flex:0 0 var(--u);position:relative}
+.mslot{flex:0 0 var(--u);position:relative;margin:0 auto}
 .mslot svg{width:100%;height:auto;display:block}
 .mpillar{flex:0 0 calc(var(--u) * .35);align-self:stretch;margin-top:-16px;background:repeating-linear-gradient(90deg,#c3d3d1 0 2px,#d9e5e3 2px 5px)}
 .mfloor{height:8px;background:var(--floor)}
