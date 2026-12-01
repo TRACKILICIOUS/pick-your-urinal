@@ -24,10 +24,18 @@ db.exec(`
     choice     INTEGER NOT NULL    -- 0-based; urinal #1 is closest to the door
   );
   CREATE INDEX IF NOT EXISTS votes_situation ON votes(level, occupied);
+  CREATE TABLE IF NOT EXISTS players (
+    player       TEXT PRIMARY KEY,
+    uses_urinals TEXT NOT NULL,   -- answer to "Do you usually use bathrooms with urinals?": yes | sometimes | no
+    answered_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
 `);
 const qCounts = db.prepare("SELECT choice, COUNT(*) AS n FROM votes WHERE level = ? AND occupied = ? GROUP BY choice");
 const qInsert = db.prepare("INSERT INTO votes (player, level, occupied, choice) VALUES (?, ?, ?, ?)");
-const qAll = db.prepare("SELECT id, created_at, player, level, occupied, choice FROM votes ORDER BY id");
+const qAll = db.prepare("SELECT v.id, v.created_at, v.player, p.uses_urinals, v.level, v.occupied, v.choice FROM votes v LEFT JOIN players p USING (player) ORDER BY v.id");
+const qAnswer = db.prepare("INSERT INTO players (player, uses_urinals) VALUES (?, ?) ON CONFLICT(player) DO UPDATE SET uses_urinals = excluded.uses_urinals, answered_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')");
+const qAnswers = db.prepare("SELECT uses_urinals AS a, COUNT(*) AS n FROM players GROUP BY uses_urinals");
+const URINAL_ANSWERS = ["yes", "sometimes", "no"];
 const qTotal = db.prepare("SELECT COUNT(*) AS total, COUNT(DISTINCT player) AS players FROM votes");
 const qGroups = db.prepare("SELECT level, occupied, choice, COUNT(*) AS n FROM votes GROUP BY level, occupied, choice");
 
@@ -81,11 +89,20 @@ async function handle(req, res) {
     return send(res, 201, { ok: true });
   }
 
-  if (url.pathname === "/api/summary" && req.method === "GET") return send(res, 200, { ...qTotal.get(), rows: qGroups.all() });
+  if (url.pathname === "/api/summary" && req.method === "GET") return send(res, 200, { ...qTotal.get(), rows: qGroups.all(), usesUrinals: Object.fromEntries(qAnswers.all().map(r => [r.a, r.n])) });
+
+  if (url.pathname === "/api/answer" && req.method === "POST") {
+    let b;
+    try { b = JSON.parse(await readBody(req)); } catch { return send(res, 400, { error: "bad json" }); }
+    const player = typeof b?.player === "string" ? b.player.slice(0, 64) : "";
+    if (!player || !URINAL_ANSWERS.includes(b?.usesUrinals)) return send(res, 400, { error: "invalid answer" });
+    qAnswer.run(player, b.usesUrinals);
+    return send(res, 201, { ok: true });
+  }
 
   if ((url.pathname === "/api/export.csv" || url.pathname === "/api/export") && req.method === "GET") {
-    const rows = qAll.all().map(r => [r.id, r.created_at, r.player, r.level, `"${r.occupied}"`, r.choice].join(","));
-    return send(res, 200, ["id,created_at,player,level,occupied,choice", ...rows].join("\n"), "text/csv; charset=utf-8");
+    const rows = qAll.all().map(r => [r.id, r.created_at, r.player, r.uses_urinals ?? "", r.level, `"${r.occupied}"`, r.choice].join(","));
+    return send(res, 200, ["id,created_at,player,uses_urinals,level,occupied,choice", ...rows].join("\n"), "text/csv; charset=utf-8");
   }
 
   if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, { error: "method not allowed" });

@@ -31,18 +31,20 @@ h1{font-size:clamp(22px,4vw,30px)}
 .prompt p{margin:4px 0 0;color:var(--muted)}
 
 /* restroom scene */
-.room{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--panel-line)}
-.wall{background-color:var(--tile);
+/* One size unit (--u = one urinal's width) for every room, set so the 6-urinal room just fits:
+   door 1.4u + 0.3u margin + 6 urinals + 6 gaps of 0.3u = 9.5u. Door and urinals keep the same scale in all rooms. */
+.room{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--panel-line);container-type:inline-size}
+.wall{--u:min(100px,calc((100cqw - 26px) / 9.5));background-color:var(--tile);
   background-image:linear-gradient(var(--grout) 1px,transparent 1px),linear-gradient(90deg,var(--grout) 1px,transparent 1px);
-  background-size:36px 18px;padding:40px 14px 0;display:flex;align-items:flex-end;gap:clamp(4px,1.4vw,14px);min-height:300px}
+  background-size:36px 18px;padding:40px 12px 0;display:flex;align-items:flex-end;gap:calc(var(--u) * .3)}
 .floor{height:26px;background:linear-gradient(var(--floor),#b8c8c6)}
-.door{flex:0 0 auto;width:clamp(46px,9vw,84px);align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;margin-right:clamp(4px,2vw,18px)}
-.door .slab{width:100%;height:240px;background:var(--door);border:4px solid var(--door-dark);border-bottom:0;border-radius:6px 6px 0 0;position:relative}
+.door{flex:0 0 auto;width:calc(var(--u) * 1.4);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;margin-right:calc(var(--u) * .3)}
+.door .slab{width:100%;height:calc(var(--u) * 3.1);background:var(--door);border:4px solid var(--door-dark);border-bottom:0;border-radius:6px 6px 0 0;position:relative}
 .door .slab::after{content:"";position:absolute;right:8px;top:52%;width:7px;height:7px;border-radius:50%;background:#e5c07b}
-.door .sign{position:absolute;top:16px;left:50%;transform:translateX(-50%);background:#fff;color:var(--ink);font:700 10px Fredoka,sans-serif;padding:2px 5px;border-radius:4px;letter-spacing:.05em}
-.slot{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;position:relative}
-.holder{position:relative;width:100%;max-width:120px}
-.pillar{flex:0 0 clamp(14px,3vw,30px);align-self:stretch;background:repeating-linear-gradient(90deg,#c3d3d1 0 3px,#d9e5e3 3px 8px);border-radius:4px 4px 0 0}
+.door .sign{position:absolute;top:12%;left:50%;transform:translateX(-50%);background:#fff;color:var(--ink);font:700 10px Fredoka,sans-serif;padding:2px 5px;border-radius:4px;letter-spacing:.05em}
+.slot{flex:0 0 var(--u);min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;position:relative}
+.holder{position:relative;width:100%}
+.pillar{flex:0 0 calc(var(--u) * .35);align-self:stretch;background:repeating-linear-gradient(90deg,#c3d3d1 0 3px,#d9e5e3 3px 8px);border-radius:4px 4px 0 0}
 .urinal{width:100%;border:0;background:none;padding:0;position:relative;display:block;border-radius:12px;transition:transform .15s}
 .urinal svg,.urinal img{width:100%;height:auto;display:block}
 .urinal img{aspect-ratio:5/9;object-fit:cover;border-radius:10px}
@@ -77,14 +79,38 @@ h1{font-size:clamp(22px,4vw,30px)}
 .center{text-align:center;padding:36px 18px}
 .center h2{font-size:clamp(28px,6vw,44px);margin-bottom:10px}
 .center p{color:var(--muted);max-width:56ch;margin:0 auto 18px}
-.summary{width:100%;border-collapse:collapse;margin:14px 0;text-align:left;font-size:14px}
-.summary th,.summary td{padding:8px 6px;border-bottom:1px solid var(--panel-line)}
-.summary th{color:var(--muted);font-weight:600}
 .ok{color:var(--accent);font-weight:700}
+.legend{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;margin:6px 0 14px;font-size:13px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:16px;height:16px;border-radius:50%;display:inline-block}
+.rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin:0 0 18px;text-align:left}
+.rcard{border:1px solid var(--panel-line);border-radius:14px;padding:12px}
+.rcard h4{font:600 16px Fredoka,sans-serif;margin:0}
+.rlabel{font-size:13px;color:var(--muted);margin:8px 0 4px}
+.rlabel b{color:var(--ink);font-weight:600}
+.mini{container-type:inline-size;border-radius:8px;overflow:hidden;border:1px solid var(--panel-line)}
+.mwall{--u:min(34px,calc((100cqw - 14px) / 9.5));background:var(--tile);display:flex;align-items:flex-end;gap:calc(var(--u) * .3);padding:16px 6px 0}
+.mdoor{flex:0 0 auto;width:calc(var(--u) * 1.4);height:calc(var(--u) * 3.1);background:var(--door);border:2px solid var(--door-dark);border-bottom:0;border-radius:3px 3px 0 0;margin-right:calc(var(--u) * .3)}
+.mslot{flex:0 0 var(--u);position:relative}
+.mslot svg{width:100%;height:auto;display:block}
+.mpillar{flex:0 0 calc(var(--u) * .35);align-self:stretch;margin-top:-16px;background:repeating-linear-gradient(90deg,#c3d3d1 0 2px,#d9e5e3 2px 5px)}
+.mfloor{height:8px;background:var(--floor)}
+.badge{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);width:calc(var(--u) * .72);height:calc(var(--u) * .72);min-width:18px;min-height:18px;border-radius:50%;
+  display:grid;place-items:center;font:700 12px Fredoka,sans-serif;color:#fff;background:var(--person)}
+.badge.ok{background:var(--accent)}
+.badge.rogue{background:var(--warn)}
+.badge.forced{background:#9aa9a7}
+.badge:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.rtip{font-size:13px;margin:6px 0 0;min-height:18px}
 .rogue{color:var(--warn);font-weight:700}
 .versus,.share{margin:22px auto;max-width:640px;text-align:left;border-top:1px solid var(--panel-line);padding-top:18px}
 .versus h3,.share h3{font:600 20px Fredoka,sans-serif;margin:0 0 6px}
 .versus p,.share p{margin:0 0 10px;max-width:none;text-align:left}
+.ask{margin:8px auto 0;max-width:420px}
+.ask h3{font:600 18px Fredoka,sans-serif;margin:0 0 2px}
+.ask p{margin:0 0 12px;color:var(--ink);font-size:17px}
+.ask-row{display:flex;gap:8px;justify-content:center}
+.ask-row .primary{margin:0;flex:1 1 0;min-width:0}
 .share-row{display:flex;gap:8px;flex-wrap:wrap}
 .share-row input,.share-link{flex:1 1 180px;min-width:0;font:inherit;padding:11px 12px;border:1px solid var(--panel-line);border-radius:12px;background:#fff;color:var(--ink)}
 .share-row .primary{margin:0}
@@ -95,8 +121,8 @@ footer{margin-top:14px;color:var(--muted);font-size:12px}
 #stream{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:50}
 
 @media (max-width:560px){
-  .wall{min-height:220px;padding:34px 8px 0}
-  .door .slab{height:170px}
+  .card{padding:14px}
+  .door .sign{font-size:8px;padding:1px 3px}
   .stat{font-size:10px;padding:1px 4px}
   .primary{width:100%;margin-left:0}
   .pill{padding:7px 10px;font-size:13px}
@@ -171,6 +197,13 @@ const Stats = {
     d[k] = d[k] || {}; d[k][choice] = (d[k][choice] || 0) + 1;
     try { localStorage.setItem(this.LOCAL, JSON.stringify(d)); } catch {}
   },
+  // answer to the opening question; saved in the background, never blocks the game
+  answer(usesUrinals){
+    try { localStorage.setItem("urinal-uses", usesUrinals); } catch {}
+    if (!this.online) return;
+    fetch("api/answer", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ player: this.player, usesUrinals }), keepalive: true }).catch(() => {});
+  },
 };
 function showFooter(){
   document.getElementById("foot").textContent = Stats.online
@@ -212,9 +245,20 @@ function renderIntro(){
       : `<div class="level-tag">A very serious social experiment</div>
          <h2>Which urinal do you pick?</h2>
          <p>You'll walk into ${LEVELS.length} restrooms, from 1 urinal up to 6. Pick where you'd go, see what everyone else chose, then keep picking until the room is full. The door is always on the left.</p>`}
-    <button class="primary" style="margin:0" id="startBtn">Walk in →</button>
+    <div class="ask">
+      <h3>First, a quick question</h3>
+      <p>Do you usually use bathrooms with urinals?</p>
+      <div class="ask-row">
+        <button class="primary" data-a="yes">Yes</button>
+        <button class="primary" data-a="sometimes">Sometimes</button>
+        <button class="primary" data-a="no">No</button>
+      </div>
+    </div>
   </section>`;
-  document.getElementById("startBtn").onclick = () => { Music.start(); FX.start(); startLevel(0); };
+  app.querySelectorAll(".ask [data-a]").forEach(b => b.onclick = () => {
+    Stats.answer(b.dataset.a);
+    Music.start(); FX.start(); startLevel(0);
+  });
 }
 
 function startLevel(i){ lv = i; occupied = []; newStep(); }
@@ -339,7 +383,16 @@ function decodeChallenge(code){
   } catch { return null; }
 }
 const challenger = decodeChallenge(new URLSearchParams(location.search).get("vs") || "");
-const orderText = o => o.map(x => "#" + (x + 1)).join(" → ");
+// small drawing of a restroom with numbered picks; picks = [{ i: urinal index, cls, tip }] in pick order
+function miniRoom(L, picks){
+  let idx = 0, html = `<div class="mini"><div class="mwall"><div class="mdoor"></div>`;
+  for (const ch of L.layout) {
+    if (ch === "|") { html += `<div class="mpillar"></div>`; continue; }
+    const i = idx++, k = picks.findIndex(p => p.i === i);
+    html += `<div class="mslot">${URINAL_SVG}${k >= 0 ? `<span class="badge ${picks[k].cls}" title="${esc(picks[k].tip)}" tabindex="0">${k + 1}</span>` : ""}</div>`;
+  }
+  return html + `</div><div class="mfloor"></div></div>`;
+}
 
 function renderSummary(){
   Pee.clear();
@@ -347,24 +400,34 @@ function renderSummary(){
   const match = real.filter(h => h.choice === h.top).length;
   const score = real.length ? Math.round(match / real.length * 100) : 100;
   const verdict = score >= 80 ? "Textbook etiquette." : score >= 50 ? "Mostly by the book." : "A true rebel of the restroom.";
-  const rows = real.map(h => `<tr><td>${h.level}</td><td>${h.step}</td><td>#${h.choice + 1}</td><td>#${h.top + 1}</td>
-    <td class="${h.choice === h.top ? "ok" : "rogue"}">${h.choice === h.top ? "With the crowd" : "Went rogue"}</td></tr>`).join("");
+  const mine = myOrders(), who = esc(challenger?.name || "Your friend");
+  const cards = LEVELS.map((L, k) => {
+    const picks = history.filter(h => h.levelIdx === k);
+    if (picks.every(h => h.forced)) return "";   // Solo: no choice to show
+    const counted = picks.filter(h => !h.forced), matched = counted.filter(h => h.choice === h.top).length;
+    const youRoom = miniRoom(L, picks.map(h => ({ i: h.choice,
+      cls: h.forced ? "forced" : h.choice === h.top ? "ok" : "rogue",
+      tip: h.forced ? `Pick ${h.step}: #${h.choice + 1}, the only one left` :
+        `Pick ${h.step}: you chose #${h.choice + 1}` + (h.choice === h.top ? ", same as most people" : `. Most people chose #${h.top + 1}`) })));
+    let theirs = "";
+    if (challenger) {
+      const o = challenger.orders[k];
+      theirs = `<div class="rlabel"><b>${who}</b>${o.join() === mine[k].join() ? " · identical order" : o[0] === mine[k][0] ? " · same first pick" : ""}</div>` +
+        miniRoom(L, o.map((i, j) => ({ i, cls: "", tip: `${who}'s pick ${j + 1}: #${i + 1}` })));
+    }
+    return `<div class="rcard"><h4>${esc(L.name)}</h4>
+      <div class="rlabel"><b>You</b> · matched the crowd on ${matched} of ${counted.length}</div>${youRoom}${theirs}<p class="rtip hint" aria-live="polite"></p></div>`;
+  }).join("");
 
   let versus = "";
   if (challenger) {
-    const mine = myOrders(), who = esc(challenger.name || "Your friend");
     const cmp = LEVELS.map((L, k) => ({ L, a: mine[k], b: challenger.orders[k] })).filter(r => r.a.length > 1);
     const sameFirst = cmp.filter(r => r.a[0] === r.b[0]).length;
     const sameAll = cmp.filter(r => r.a.join() === r.b.join()).length;
     versus = `
     <div class="versus">
       <h3>You vs ${who}</h3>
-      <p>You chose the same first urinal in <strong>${sameFirst} of ${cmp.length}</strong> restrooms${sameAll ? `, and filled ${sameAll} of them in exactly the same order` : ""}.</p>
-      <div style="overflow-x:auto"><table class="summary">
-        <thead><tr><th>Restroom</th><th>Your order</th><th>${who}'s order</th><th></th></tr></thead>
-        <tbody>${cmp.map(r => `<tr><td>${r.L.name}</td><td>${orderText(r.a)}</td><td>${orderText(r.b)}</td>
-          <td class="${r.a[0] === r.b[0] ? "ok" : "rogue"}">${r.a.join() === r.b.join() ? "Identical" : r.a[0] === r.b[0] ? "Same first pick" : "Different"}</td></tr>`).join("")}</tbody>
-      </table></div>
+      <p>You chose the same first urinal in <strong>${sameFirst} of ${cmp.length}</strong> restrooms${sameAll ? `, and filled ${sameAll} of them in exactly the same order` : ""}. Their picks are drawn under yours in each restroom below.</p>
     </div>`;
   }
 
@@ -374,9 +437,14 @@ function renderSummary(){
     <h2>You matched the crowd ${score}% of the time</h2>
     <p>${verdict} Forced picks (only one urinal left) don't count.</p>
     ${versus}
-    <div style="overflow-x:auto"><table class="summary">
-      <thead><tr><th>Restroom</th><th>Pick</th><th>You</th><th>Most popular</th><th></th></tr></thead>
-      <tbody>${rows}</tbody></table></div>
+    <div class="legend" aria-hidden="true">
+      <span><i style="background:var(--accent)"></i>Same as most people</span>
+      <span><i style="background:var(--warn)"></i>Went rogue</span>
+      <span><i style="background:#9aa9a7"></i>Only one left</span>
+      ${challenger ? `<span><i style="background:var(--person)"></i>${who}</span>` : ""}
+    </div>
+    <p class="hint" style="margin-bottom:10px">Numbers show the order you filled each room. Tap or hover a number for details.</p>
+    <div class="rgrid">${cards}</div>
     <div class="share">
       <h3>Challenge a friend</h3>
       <p>They'll play all ${LEVELS.length} restrooms first, then see how their picks compare with yours.</p>
@@ -390,6 +458,9 @@ function renderSummary(){
     <button class="pill" id="againBtn">Play again</button>
     ${Stats.online ? '<a class="pill" href="results" style="text-decoration:none;margin-left:6px">See all results</a>' : ""}
   </section>`;
+  const explain = e => { const b = e.target.closest(".badge"); if (b) b.closest(".rcard").querySelector(".rtip").textContent = b.title; };
+  app.querySelector(".rgrid").addEventListener("click", explain);
+  app.querySelector(".rgrid").addEventListener("focusin", explain);
   document.getElementById("againBtn").onclick = () => { history = []; startLevel(0); };
   document.getElementById("shareBtn").onclick = async () => {
     const name = document.getElementById("shareName").value.trim();

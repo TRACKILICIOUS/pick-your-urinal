@@ -25,7 +25,7 @@ Open http://localhost:5178. Local votes are stored in `data/votes.db` (git-ignor
 | `index.html` | The whole game (layout, levels, stats, sound, cursor stream, sharing) |
 | `results.html` | Live results page (`/results`): a tree per restroom, from the first pick down, with the share of picks per urinal |
 | `server.mjs` | Local server + SQLite vote database |
-| `api/`, `lib/db.js` | Vercel functions + Postgres |
+| `api/`, `lib/db.js` | Vercel functions + Postgres (`votes` table for picks, `players` table for the opening "Do you usually use bathrooms with urinals?" answer, included in the CSV export) |
 | `audio/lobby-loop.mp3` | Original 51.2 s bossa-lounge loop, padded 1 s each side for gapless looping |
 | `audio/make_music.py` | Synthesizes `lobby-loop.wav` (`python make_music.py lobby-loop.wav`) |
 | `audio/encode-mp3.mjs` | Turns the WAV into the padded MP3 (needs `@breezystack/lamejs`) |
