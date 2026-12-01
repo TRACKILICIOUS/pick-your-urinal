@@ -97,7 +97,8 @@ const ROOMS = [
 ];
 // Stall rooms use the same layouts with ids starting "s"; their votes are kept apart from urinal votes.
 const KINDS = { urinal: { label: "Urinals", prefix: "" }, stall: { label: "Stalls", prefix: "s" } };
-const levelsFor = k => ROOMS.map(r => ({ ...r, base: r.id, id: KINDS[k].prefix + r.id, kind: k }));
+// the stalls version has no Split Four room (older stall votes for it are kept in the database but not shown)
+const levelsFor = k => ROOMS.filter(r => k !== "stall" || r.id !== "4s").map(r => ({ ...r, base: r.id, id: KINDS[k].prefix + r.id, kind: k }));
 const ALL_LEVELS = [...levelsFor("urinal"), ...levelsFor("stall")];
 let kind = new URLSearchParams(location.search).get("kind") === "stall" ? "stall" : "urinal";
 let LEVELS = levelsFor(kind);
@@ -218,6 +219,7 @@ function treeSVG(level, sits, width){
 function render(){
   const g = group(data.rows);
   const levelVotes = id => (g[id] || []).reduce((a, s) => a + s.total, 0);
+  if (!LEVELS.some(l => l.base === room)) room = "4";
   const current = KINDS[kind].prefix + room, k = data.kinds?.[kind] || { total: 0, players: 0 };
   const games = data.rows.filter(r => r.level === KINDS[kind].prefix + "6" && r.occupied.split(",").length === 5).reduce((a, r) => a + r.n, 0);
 

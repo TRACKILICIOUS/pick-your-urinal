@@ -94,7 +94,7 @@ h1{font-size:clamp(22px,4vw,30px)}
 .legend i{width:16px;height:16px;border-radius:50%;display:inline-block}
 .rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin:0 0 18px;text-align:left}
 .rcard{border:1px solid var(--panel-line);border-radius:14px;padding:12px}
-.rcard h4{font:600 16px Fredoka,sans-serif;margin:0}
+.rcard h4{font:600 16px Fredoka,sans-serif;margin:0 0 8px}
 .rlabel{font-size:13px;color:var(--muted);margin:8px 0 4px}
 .rlabel b{color:var(--ink);font-weight:600}
 .mini{container-type:inline-size;border-radius:8px;overflow:hidden;border:1px solid var(--panel-line)}
@@ -105,7 +105,7 @@ h1{font-size:clamp(22px,4vw,30px)}
 .mpillar{flex:0 0 calc(var(--u) * .35);align-self:stretch;margin-top:-16px;background:repeating-linear-gradient(90deg,#c3d3d1 0 2px,#d9e5e3 2px 5px)}
 .mfloor{height:8px;background:var(--floor)}
 .badge{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);width:calc(var(--u) * .72);height:calc(var(--u) * .72);min-width:18px;min-height:18px;border-radius:50%;
-  display:grid;place-items:center;font:700 12px Fredoka,sans-serif;color:#fff;background:var(--person)}
+  display:grid;place-items:center;font:700 12px Fredoka,sans-serif;color:#fff;background:var(--accent)}
 .badge.ok{background:var(--accent)}
 .badge.rogue{background:var(--warn)}
 .badge.forced{background:#9aa9a7}
@@ -171,9 +171,11 @@ const ROOMS = [
 // Players who don't usually use urinals get the same rooms with toilet stalls instead.
 // Stall rooms have their own level ids ("s2", "s3", ...) so their votes are kept apart from urinal votes.
 let MODE = "urinal", NOUN = "urinal", LEVELS = ROOMS;
+// the stalls version skips the Split Four room
+const roomsFor = m => m === "stall" ? ROOMS.filter(r => r.id !== "4s") : ROOMS;
 function setMode(m){
   MODE = m; NOUN = m === "stall" ? "stall" : "urinal";
-  LEVELS = ROOMS.map(r => ({ ...r, id: (m === "stall" ? "s" : "") + r.id }));
+  LEVELS = roomsFor(m).map(r => ({ ...r, id: (m === "stall" ? "s" : "") + r.id }));
   document.querySelector("h1").textContent = m === "stall" ? "Pick Your Stall" : "Pick Your Urinal";
 }
 
@@ -287,7 +289,7 @@ function renderIntro(){
   <section class="card center">
     <div class="level-tag">A very serious social experiment</div>
     <h2>Where do you go?</h2>
-    <p>You'll walk into ${ROOMS.length} restrooms, from 2 spots up to 6. Pick where you'd go and see what everyone else chose. Then the next person walks in, until only one spot is left. The door is always on the left.</p>
+    <p>You'll walk into a series of restrooms, from 2 spots up to 6. Pick where you'd go and see what everyone else chose. Then the next person walks in, until only one spot is left. The door is always on the left.</p>
     <div class="ask">
       <h3>First, a quick question</h3>
       <p>Do you usually use bathrooms with urinals?</p>
@@ -438,20 +440,13 @@ function scoreOf(rooms){
 }
 function resultsBody(rooms, who){
   const cards = LEVELS.map((L, k) => {
-    const picks = rooms[k], counted = picks.filter(p => p.flag !== "f"), matched = counted.filter(p => p.flag === "o").length;
-    const room = miniRoom(L, picks.map((p, j) => ({ i: p.i, cls: FLAG_CLS[p.flag],
-      tip: `Pick ${j + 1}: ${who} chose #${p.i + 1}` + (p.flag === "f" ? ", the only one left" : p.flag === "o" ? ", same as most people"
-        : p.top != null ? `. Most people chose #${p.top + 1}` : ", going against most people") })));
-    return `<div class="rcard"><h4>${esc(L.name)}</h4>
-      <div class="rlabel">Matched the crowd on <b>${matched} of ${counted.length}</b></div>${room}<p class="rtip hint" aria-live="polite"></p></div>`;
+    // just the pick order: every number looks the same, no colour for popular or unpopular picks
+    const room = miniRoom(L, rooms[k].map((p, j) => ({ i: p.i, cls: "",
+      tip: `Pick ${j + 1}: #${p.i + 1}` + (p.flag === "f" ? ", the only one left" : "") })));
+    return `<div class="rcard"><h4>${esc(L.name)}</h4>${room}<p class="rtip hint" aria-live="polite"></p></div>`;
   }).join("");
   return `
-    <div class="legend" aria-hidden="true">
-      <span><i style="background:var(--accent)"></i>Same as most people</span>
-      <span><i style="background:var(--warn)"></i>Went rogue</span>
-      <span><i style="background:#9aa9a7"></i>Only one left</span>
-    </div>
-    <p class="hint" style="margin-bottom:10px">Numbers show the order each room was filled. Tap or hover a number for details.</p>
+    <p class="hint" style="margin-bottom:10px">Numbers show the order each room was filled.</p>
     <div class="rgrid">${cards}</div>`;
 }
 function wireBadges(){
@@ -472,8 +467,10 @@ function decodeShare(code){
     const d = JSON.parse(atob(code.replace(/-/g, "+").replace(/_/g, "/")));
     if (d.v !== 3 || (d.m !== "u" && d.m !== "s")) return null;
     const P = String(d.p).split("."), F = String(d.f).split(".");
-    if (P.length !== ROOMS.length || F.length !== ROOMS.length) return null;
-    const rooms = ROOMS.map((L, k) => {
+    let list = roomsFor(d.m === "s" ? "stall" : "urinal");
+    if (d.m === "s" && P.length === ROOMS.length) { P.splice(3, 1); F.splice(3, 1); }   // older stall links included Split Four
+    if (P.length !== list.length || F.length !== list.length) return null;
+    const rooms = list.map((L, k) => {
       const n = urinalCount(L), order = [...P[k]].map(Number), flags = [...F[k]];
       const ok = order.length === n && flags.length === n && new Set(order).size === n &&
         order.every(x => Number.isInteger(x) && x >= 0 && x < n) && flags.every(f => f in FLAG_CLS);
