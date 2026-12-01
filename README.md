@@ -1,6 +1,6 @@
 # Pick Your Urinal
 
-A web game: walk into 7 restrooms (1 to 6 urinals) and pick which urinal you'd use, one person at a time, until the room is full. After each pick you see what percentage of everyone else chose each urinal. At the end you can share a challenge link; your friend plays the whole game first, then sees how their picks compare with yours.
+A web game: walk into 6 restrooms (2 to 6 urinals) and pick which urinal you'd use, one person at a time. Picks are final, and the last urinal in each room fills itself since there is no choice left. After each pick you see what percentage of everyone else chose each urinal. At the end you can share a challenge link; your friend plays the whole game first, then sees how their picks compare with yours.
 
 ## Run it locally
 

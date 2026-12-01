@@ -60,8 +60,15 @@ h1{font-size:clamp(22px,4vw,30px)}
 .person.you path,.person.you circle{fill:var(--accent)}
 @keyframes walkin{from{transform:translate(-50%,12px)}to{transform:translate(-50%,0)}}
 .num{margin:6px 0 4px;font:600 13px Fredoka,sans-serif;color:var(--muted)}
-.stat{position:absolute;left:50%;top:-6px;transform:translate(-50%,-100%);background:#fff;border:1px solid var(--panel-line);border-radius:999px;padding:2px 7px;font:700 12px Fredoka,sans-serif;white-space:nowrap;box-shadow:0 1px 3px #0001;z-index:2}
-.stat.mine{background:var(--accent);color:#fff;border-color:var(--accent)}
+/* share of picks: a vertical bar beside each open urinal (full urinal height = 100%), percentage on top */
+.bar{position:absolute;bottom:0;left:calc(100% + var(--u) * .06);width:max(6px,calc(var(--u) * .14));height:100%;
+  background:#dfe9e8;border-radius:3px;pointer-events:none;z-index:2}
+.bar i{position:absolute;left:0;right:0;bottom:0;background:#8fb8b4;border-radius:3px;transition:height .45s ease-out}
+.bar.mine i{background:var(--accent)}
+.bar b{position:absolute;left:50%;transform:translate(-50%,-100%);margin-top:-3px;font:700 clamp(12px,calc(var(--u) * .24),22px) Fredoka,sans-serif;
+  color:var(--ink);white-space:nowrap;background:#fffd;border-radius:6px;padding:0 3px;transition:bottom .45s ease-out}
+.bar.mine b{color:var(--accent)}
+.slot:last-child .bar b{left:auto;right:0;transform:translateY(-100%)}   /* keep the last label inside the room */
 
 /* results */
 .result{margin-top:14px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;min-height:58px}
@@ -124,7 +131,6 @@ footer{margin-top:14px;color:var(--muted);font-size:12px}
 @media (max-width:560px){
   .card{padding:14px}
   .door .sign{font-size:8px;padding:1px 3px}
-  .stat{font-size:10px;padding:1px 4px}
   .primary{width:100%;margin-left:0}
   .pill{padding:7px 10px;font-size:13px}
 }
@@ -151,9 +157,8 @@ footer{margin-top:14px;color:var(--muted);font-size:12px}
 const URINAL_IMG = "";
 
 // layout: "u" = urinal, "|" = pillar between urinals. Urinal #1 is always closest to the door.
-// Level ids must match LEVELS in server.mjs.
+// Level ids must match LEVELS in server.mjs. (Solo, id "1", was dropped: one urinal is never a choice.)
 const LEVELS = [
-  { id: "1",  name: "Solo",              layout: "u" },
   { id: "2",  name: "The Pair",          layout: "uu" },
   { id: "3",  name: "The Classic Three", layout: "uuu" },
   { id: "4",  name: "Four in a Row",     layout: "uuuu" },
@@ -245,7 +250,7 @@ function renderIntro(){
          <p>Play all ${LEVELS.length} restrooms first. Once you're done, you'll see how your picks line up with ${esc(challenger.name || "theirs")}.</p>`
       : `<div class="level-tag">A very serious social experiment</div>
          <h2>Which urinal do you pick?</h2>
-         <p>You'll walk into ${LEVELS.length} restrooms, from 1 urinal up to 6. Pick where you'd go, see what everyone else chose, then keep picking until the room is full. The door is always on the left.</p>`}
+         <p>You'll walk into ${LEVELS.length} restrooms, from 2 urinals up to 6. Pick where you'd go and see what everyone else chose. Then the next person walks in, until only one urinal is left. The door is always on the left.</p>`}
     <div class="ask">
       <h3>First, a quick question</h3>
       <p>Do you usually use bathrooms with urinals?</p>
@@ -285,12 +290,13 @@ function renderLevel(counts){
   for (const ch of L.layout) {
     if (ch === "|") { slots += `<div class="pillar" aria-hidden="true"></div>`; continue; }
     const i = idx++, taken = occupied.includes(i), mine = i === choice;
-    const stat = counts && counts[i] != null
-      ? `<span class="stat${mine ? " mine" : ""}">${Math.round(counts[i] / total * 100)}%</span>` : "";
+    const p = counts && counts[i] != null ? Math.round(counts[i] / total * 100) : null;
+    const stat = p == null ? "" :
+      `<span class="bar${mine ? " mine" : ""}" aria-hidden="true"><i style="height:${p}%"></i><b style="bottom:${p}%">${p}%</b></span>`;
     slots += `
       <div class="slot">
         <div class="holder">${stat}
-          <button class="urinal${mine ? " chosen" : ""}" data-i="${i}" ${taken ? "disabled" : ""} aria-pressed="${mine}"
+          <button class="urinal${mine ? " chosen" : ""}" data-i="${i}" ${taken || choice != null ? "disabled" : ""} aria-pressed="${mine}"
             aria-label="Urinal ${i + 1}${i === 0 ? ", closest to the door" : ""}${taken ? ", taken" : ""}">
             ${urinalArt()}<span class="glow"></span>
             ${taken || mine ? PERSON_SVG(mine) : ""}
@@ -299,7 +305,8 @@ function renderLevel(counts){
         <div class="num">#${i + 1}</div>
       </div>`;
   }
-  const last = step === n;
+  // the room's last urinal is filled automatically, so a level has n - 1 real picks
+  const last = n - occupied.length - 1 <= 1;
   const title = choice == null
     ? (occupied.length === 0 ? "The room is empty. Where do you go?" : `${occupied.length} taken. You walk in next. Where now?`)
     : "Here's how everyone else chose";
@@ -316,14 +323,14 @@ function renderLevel(counts){
       <div class="result">
         <div class="big">${pct}%</div>
         <p><strong>${pct}% of people picked #${choice + 1}.</strong> ${msg}<br>
-          <span class="hint">${avail > 1 ? "Changed your mind? Tap another urinal." : ""}</span></p>
+</p>
         <button class="primary" id="nextBtn"${saving ? " disabled" : ""}>${nextLabel}</button>
       </div>`;
   }
   app.innerHTML = `
   <section class="card">
     <div class="prompt">
-      <div class="level-tag">Restroom ${lv + 1} of ${LEVELS.length} · ${L.name} · Pick ${step} of ${n}</div>
+      <div class="level-tag">Restroom ${lv + 1} of ${LEVELS.length} · ${L.name} · Pick ${step} of ${n - 1}</div>
       <h2>${title}</h2>
     </div>
     <div class="room">
@@ -342,11 +349,14 @@ function renderLevel(counts){
   if (nb) nb.onclick = confirmPick;
 }
 
+// a pick is final: it is saved right away and the other urinals lock
+let pendingSave = null;
 async function select(i){
-  if (saving || i === choice) return;
+  if (saving || choice != null) return;
   choice = i;
+  pendingSave = Stats.record(LEVELS[lv].id, [...occupied], i);
   renderLevel(liveCounts(await baseCounts));
-  app.querySelector(`.urinal[data-i="${i}"]`)?.focus({ preventScroll: true });
+  document.getElementById("nextBtn")?.focus({ preventScroll: true });
 }
 
 async function confirmPick(){
@@ -354,9 +364,16 @@ async function confirmPick(){
   const L = LEVELS[lv], n = urinalCount(L), counts = liveCounts(await baseCounts);
   saving = true;
   const nb = document.getElementById("nextBtn"); if (nb) nb.disabled = true;
-  try { await Stats.record(L.id, occupied, choice); } finally { saving = false; }
-  history.push({ levelIdx: lv, level: L.name, step: occupied.length + 1, choice, top: topOf(counts), forced: Object.keys(counts).length === 1 });
+  try { await pendingSave; } finally { saving = false; }
+  history.push({ levelIdx: lv, level: L.name, step: occupied.length + 1, choice, top: topOf(counts), forced: false });
   occupied.push(choice);
+  // only one urinal left: no choice, so fill it automatically (still saved, so the room's data stays complete)
+  if (n - occupied.length === 1) {
+    const lastOne = [...Array(n).keys()].find(x => !occupied.includes(x));
+    Stats.record(L.id, [...occupied], lastOne);
+    history.push({ levelIdx: lv, level: L.name, step: occupied.length + 1, choice: lastOne, top: lastOne, forced: true });
+    occupied.push(lastOne);
+  }
   if (occupied.length < n) newStep();
   else if (lv < LEVELS.length - 1) startLevel(lv + 1);
   else renderSummary();
@@ -366,14 +383,15 @@ async function confirmPick(){
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const myOrders = () => LEVELS.map((_, k) => history.filter(h => h.levelIdx === k).map(h => h.choice));
 function encodeChallenge(name, orders){
-  const json = JSON.stringify({ v: 1, n: name.slice(0, 24), p: orders.map(o => o.join("")).join(".") });
+  const json = JSON.stringify({ v: 2, n: name.slice(0, 24), p: orders.map(o => o.join("")).join(".") });
   return btoa(String.fromCharCode(...new TextEncoder().encode(json))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 function decodeChallenge(code){
   try {
     const bin = atob(code.replace(/-/g, "+").replace(/_/g, "/"));
     const d = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
-    const orders = String(d.p).split(".").map(s => [...s].map(Number));
+    let orders = String(d.p).split(".").map(s => [...s].map(Number));
+    if (d.v === 1 && orders.length === LEVELS.length + 1) orders = orders.slice(1);   // old links included Solo
     // must be a complete game: every restroom filled, each urinal exactly once
     const ok = orders.length === LEVELS.length && orders.every((o, k) => {
       const n = urinalCount(LEVELS[k]);
