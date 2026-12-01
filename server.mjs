@@ -10,7 +10,8 @@ const PORT = Number(process.env.PORT) || 5178;
 const HOST = process.env.HOST || "127.0.0.1";
 
 // level id -> number of urinals (must match LEVELS in index.html)
-const LEVELS = { "1": 1, "2": 2, "3": 3, "4": 4, "4s": 4, "5": 5, "6": 6 };
+const LEVELS = { "1": 1, "2": 2, "3": 3, "4": 4, "4s": 4, "5": 5, "6": 6,
+  "s2": 2, "s3": 3, "s4": 4, "s4s": 4, "s5": 5, "s6": 6 };   // "s" = stall rooms, kept separate from urinals
 
 fs.mkdirSync(path.join(ROOT, "data"), { recursive: true });
 const db = new DatabaseSync(path.join(ROOT, "data", "votes.db"));
@@ -37,6 +38,7 @@ const qAnswer = db.prepare("INSERT INTO players (player, uses_urinals) VALUES (?
 const qAnswers = db.prepare("SELECT uses_urinals AS a, COUNT(*) AS n FROM players GROUP BY uses_urinals");
 const URINAL_ANSWERS = ["yes", "no"];
 const qTotal = db.prepare("SELECT COUNT(*) AS total, COUNT(DISTINCT player) AS players FROM votes");
+const qKinds = db.prepare("SELECT CASE WHEN level LIKE 's%' THEN 'stall' ELSE 'urinal' END AS k, COUNT(*) AS total, COUNT(DISTINCT player) AS players FROM votes GROUP BY k");
 const qGroups = db.prepare("SELECT level, occupied, choice, COUNT(*) AS n FROM votes GROUP BY level, occupied, choice");
 
 function parseOccupied(raw, n) {
@@ -89,7 +91,7 @@ async function handle(req, res) {
     return send(res, 201, { ok: true });
   }
 
-  if (url.pathname === "/api/summary" && req.method === "GET") return send(res, 200, { ...qTotal.get(), rows: qGroups.all(), usesUrinals: Object.fromEntries(qAnswers.all().map(r => [r.a, r.n])) });
+  if (url.pathname === "/api/summary" && req.method === "GET") return send(res, 200, { ...qTotal.get(), rows: qGroups.all(), kinds: Object.fromEntries(qKinds.all().map(r => [r.k, { total: r.total, players: r.players }])), usesUrinals: Object.fromEntries(qAnswers.all().map(r => [r.a, r.n])) });
 
   if (url.pathname === "/api/answer" && req.method === "POST") {
     let b;

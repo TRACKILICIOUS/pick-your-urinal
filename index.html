@@ -12,6 +12,7 @@
   --tile:#f7fbfa; --grout:#d4e2e0; --floor:#c9d6d4; --panel:#ffffff; --panel-line:#d7e3e1;
   --porcelain:#ffffff; --porcelain-line:#9fb3b1; --metal:#b9c4c6; --person:#2f4858;
   --bar:#cfe3e0; --door:#8a5a3b; --door-dark:#6e4529; --warn:#d1495b;
+  --partition:#93aec2; --stall-door:#b3c9d9; --stall-door-dark:#7f9bb1;
 }
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -108,6 +109,7 @@ h1{font-size:clamp(22px,4vw,30px)}
 .badge.ok{background:var(--accent)}
 .badge.rogue{background:var(--warn)}
 .badge.forced{background:#9aa9a7}
+.mini.stall .badge{top:68%}
 .badge:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
 .rtip{font-size:13px;margin:6px 0 0;min-height:18px}
 .rogue{color:var(--warn);font-weight:700}
@@ -158,7 +160,7 @@ const URINAL_IMG = "";
 
 // layout: "u" = urinal, "|" = pillar between urinals. Urinal #1 is always closest to the door.
 // Level ids must match LEVELS in server.mjs. (Solo, id "1", was dropped: one urinal is never a choice.)
-const LEVELS = [
+const ROOMS = [
   { id: "2",  name: "The Pair",          layout: "uu" },
   { id: "3",  name: "The Classic Three", layout: "uuu" },
   { id: "4",  name: "Four in a Row",     layout: "uuuu" },
@@ -166,6 +168,14 @@ const LEVELS = [
   { id: "5",  name: "Five Across",       layout: "uuuuu" },
   { id: "6",  name: "The Full Six",      layout: "uuuuuu" },
 ];
+// Players who don't usually use urinals get the same rooms with toilet stalls instead.
+// Stall rooms have their own level ids ("s2", "s3", ...) so their votes are kept apart from urinal votes.
+let MODE = "urinal", NOUN = "urinal", LEVELS = ROOMS;
+function setMode(m){
+  MODE = m; NOUN = m === "stall" ? "stall" : "urinal";
+  LEVELS = ROOMS.map(r => ({ ...r, id: (m === "stall" ? "s" : "") + r.id }));
+  document.querySelector("h1").textContent = m === "stall" ? "Pick Your Stall" : "Pick Your Urinal";
+}
 
 /* ---------- vote database (server API; falls back to this browser only) ---------- */
 const Stats = {
@@ -219,7 +229,7 @@ function showFooter(){
 
 /* ---------- art ---------- */
 const URINAL_SVG = `
-<svg viewBox="0 0 100 180" aria-hidden="true">
+<svg viewBox="0 0 100 180" data-bowl="26,74,46,152,138" aria-hidden="true">
   <rect x="44" y="0" width="12" height="26" rx="3" fill="var(--metal)"/>
   <rect x="38" y="20" width="24" height="12" rx="5" fill="var(--metal)"/>
   <rect x="58" y="24" width="18" height="5" rx="2.5" fill="var(--metal)"/>
@@ -227,7 +237,22 @@ const URINAL_SVG = `
   <path d="M26 56 Q26 46 36 46 H64 Q74 46 74 56 V112 Q74 140 50 152 Q26 140 26 112 Z" fill="#eef4f4" stroke="var(--porcelain-line)" stroke-width="1.5"/>
   <ellipse cx="50" cy="138" rx="9" ry="4" fill="#c7d3d3"/>
 </svg>`;
-const urinalArt = () => URINAL_IMG ? `<img src="${URINAL_IMG}" alt="">` : URINAL_SVG;
+// toilet stall seen from the front, door swung open against the right partition (taller than a urinal)
+const STALL_SVG = `
+<svg viewBox="0 0 100 230" data-bowl="28,72,142,190,0" aria-hidden="true">
+  <rect x="6" y="14" width="88" height="200" fill="#e6eeed"/>
+  <rect x="0" y="8" width="7" height="206" rx="2" fill="var(--partition)"/>
+  <rect x="93" y="8" width="7" height="206" rx="2" fill="var(--partition)"/>
+  <rect x="1.5" y="214" width="4" height="16" fill="var(--metal)"/>
+  <rect x="94.5" y="214" width="4" height="16" fill="var(--metal)"/>
+  <rect x="34" y="110" width="32" height="34" rx="4" fill="var(--porcelain)" stroke="var(--porcelain-line)" stroke-width="2"/>
+  <path d="M26 146 H74 Q74 176 58 186 L60 226 H40 L42 186 Q26 176 26 146 Z" fill="var(--porcelain)" stroke="var(--porcelain-line)" stroke-width="2"/>
+  <ellipse cx="50" cy="148" rx="22" ry="5" fill="#eef4f4" stroke="var(--porcelain-line)" stroke-width="1.5"/>
+  <path d="M93 12 L78 24 V204 L93 212 Z" fill="var(--stall-door)" stroke="var(--stall-door-dark)" stroke-width="1.5"/>
+  <circle cx="81.5" cy="118" r="1.8" fill="#e5c07b"/>
+</svg>`;
+const art = () => MODE === "stall" ? STALL_SVG : URINAL_SVG;
+const urinalArt = () => MODE === "stall" ? STALL_SVG : URINAL_IMG ? `<img src="${URINAL_IMG}" alt="">` : URINAL_SVG;
 const PERSON_SVG = you => `
 <svg class="person${you ? " you" : ""}" viewBox="0 0 100 180" aria-hidden="true">
   <circle cx="50" cy="40" r="16" fill="var(--person)"/>
@@ -244,13 +269,9 @@ const topOf = c => +Object.keys(c).reduce((a, b) => c[a] >= c[b] ? a : b);
 function renderIntro(){
   app.innerHTML = `
   <section class="card center">
-    ${challenger
-      ? `<div class="level-tag">You've been challenged</div>
-         <h2>${esc(challenger.name || "A friend")} wants to compare urinal picks</h2>
-         <p>Play all ${LEVELS.length} restrooms first. Once you're done, you'll see how your picks line up with ${esc(challenger.name || "theirs")}.</p>`
-      : `<div class="level-tag">A very serious social experiment</div>
-         <h2>Which urinal do you pick?</h2>
-         <p>You'll walk into ${LEVELS.length} restrooms, from 2 urinals up to 6. Pick where you'd go and see what everyone else chose. Then the next person walks in, until only one urinal is left. The door is always on the left.</p>`}
+    <div class="level-tag">A very serious social experiment</div>
+    <h2>Where do you go?</h2>
+    <p>You'll walk into ${ROOMS.length} restrooms, from 2 spots up to 6. Pick where you'd go and see what everyone else chose. Then the next person walks in, until only one spot is left. The door is always on the left.</p>
     <div class="ask">
       <h3>First, a quick question</h3>
       <p>Do you usually use bathrooms with urinals?</p>
@@ -262,6 +283,7 @@ function renderIntro(){
   </section>`;
   app.querySelectorAll(".ask [data-a]").forEach(b => b.onclick = () => {
     Stats.answer(b.dataset.a);
+    setMode(b.dataset.a === "no" ? "stall" : "urinal");
     Music.start(); FX.start(); startLevel(0);
   });
 }
@@ -297,7 +319,7 @@ function renderLevel(counts){
       <div class="slot">
         <div class="holder">${stat}
           <button class="urinal${mine ? " chosen" : ""}" data-i="${i}" ${taken || choice != null ? "disabled" : ""} aria-pressed="${mine}"
-            aria-label="Urinal ${i + 1}${i === 0 ? ", closest to the door" : ""}${taken ? ", taken" : ""}">
+            aria-label="${NOUN === "stall" ? "Stall" : "Urinal"} ${i + 1}${i === 0 ? ", closest to the door" : ""}${taken ? ", taken" : ""}">
             ${urinalArt()}<span class="glow"></span>
             ${taken || mine ? PERSON_SVG(mine) : ""}
           </button>
@@ -310,7 +332,7 @@ function renderLevel(counts){
   const title = choice == null
     ? (occupied.length === 0 ? "The room is empty. Where do you go?" : `${occupied.length} taken. You walk in next. Where now?`)
     : "Here's how everyone else chose";
-  let resultHtml = `<div class="result"><p class="hint">Tap the urinal you'd use.</p></div>`;
+  let resultHtml = `<div class="result"><p class="hint">Tap the ${NOUN} you'd use.</p></div>`;
   if (choice != null) {
     const pct = Math.round(counts[choice] / total * 100);
     const others = total - 1, avail = Object.keys(counts).length, top = topOf(counts);
@@ -379,35 +401,15 @@ async function confirmPick(){
   else renderSummary();
 }
 
-/* ---------- sharing: a link carries the sharer's picks; the friend must finish before comparing ---------- */
+/* ---------- end of game: drawn results + share a link to the full results page ---------- */
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const myOrders = () => LEVELS.map((_, k) => history.filter(h => h.levelIdx === k).map(h => h.choice));
-function encodeChallenge(name, orders){
-  const json = JSON.stringify({ v: 2, n: name.slice(0, 24), p: orders.map(o => o.join("")).join(".") });
-  return btoa(String.fromCharCode(...new TextEncoder().encode(json))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-function decodeChallenge(code){
-  try {
-    const bin = atob(code.replace(/-/g, "+").replace(/_/g, "/"));
-    const d = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
-    let orders = String(d.p).split(".").map(s => [...s].map(Number));
-    if (d.v === 1 && orders.length === LEVELS.length + 1) orders = orders.slice(1);   // old links included Solo
-    // must be a complete game: every restroom filled, each urinal exactly once
-    const ok = orders.length === LEVELS.length && orders.every((o, k) => {
-      const n = urinalCount(LEVELS[k]);
-      return o.length === n && new Set(o).size === n && o.every(x => Number.isInteger(x) && x >= 0 && x < n);
-    });
-    return ok ? { name: typeof d.n === "string" ? d.n.slice(0, 24) : "", orders } : null;
-  } catch { return null; }
-}
-const challenger = decodeChallenge(new URLSearchParams(location.search).get("vs") || "");
-// small drawing of a restroom with numbered picks; picks = [{ i: urinal index, cls, tip }] in pick order
+// small drawing of a restroom with numbered picks; picks = [{ i: index, cls, tip }] in pick order
 function miniRoom(L, picks){
-  let idx = 0, html = `<div class="mini"><div class="mwall"><div class="mdoor"></div>`;
+  let idx = 0, html = `<div class="mini ${MODE}"><div class="mwall"><div class="mdoor"></div>`;
   for (const ch of L.layout) {
     if (ch === "|") { html += `<div class="mpillar"></div>`; continue; }
     const i = idx++, k = picks.findIndex(p => p.i === i);
-    html += `<div class="mslot">${URINAL_SVG}${k >= 0 ? `<span class="badge ${picks[k].cls}" title="${esc(picks[k].tip)}" tabindex="0">${k + 1}</span>` : ""}</div>`;
+    html += `<div class="mslot">${art()}${k >= 0 ? `<span class="badge ${picks[k].cls}" title="${esc(picks[k].tip)}" tabindex="0">${k + 1}</span>` : ""}</div>`;
   }
   return html + `</div><div class="mfloor"></div></div>`;
 }
@@ -418,76 +420,51 @@ function renderSummary(){
   const match = real.filter(h => h.choice === h.top).length;
   const score = real.length ? Math.round(match / real.length * 100) : 100;
   const verdict = score >= 80 ? "Textbook etiquette." : score >= 50 ? "Mostly by the book." : "A true rebel of the restroom.";
-  const mine = myOrders(), who = esc(challenger?.name || "Your friend");
   const cards = LEVELS.map((L, k) => {
     const picks = history.filter(h => h.levelIdx === k);
-    if (picks.every(h => h.forced)) return "";   // Solo: no choice to show
     const counted = picks.filter(h => !h.forced), matched = counted.filter(h => h.choice === h.top).length;
-    const youRoom = miniRoom(L, picks.map(h => ({ i: h.choice,
+    const room = miniRoom(L, picks.map(h => ({ i: h.choice,
       cls: h.forced ? "forced" : h.choice === h.top ? "ok" : "rogue",
       tip: h.forced ? `Pick ${h.step}: #${h.choice + 1}, the only one left` :
         `Pick ${h.step}: you chose #${h.choice + 1}` + (h.choice === h.top ? ", same as most people" : `. Most people chose #${h.top + 1}`) })));
-    let theirs = "";
-    if (challenger) {
-      const o = challenger.orders[k];
-      theirs = `<div class="rlabel"><b>${who}</b>${o.join() === mine[k].join() ? " · identical order" : o[0] === mine[k][0] ? " · same first pick" : ""}</div>` +
-        miniRoom(L, o.map((i, j) => ({ i, cls: "", tip: `${who}'s pick ${j + 1}: #${i + 1}` })));
-    }
     return `<div class="rcard"><h4>${esc(L.name)}</h4>
-      <div class="rlabel"><b>You</b> · matched the crowd on ${matched} of ${counted.length}</div>${youRoom}${theirs}<p class="rtip hint" aria-live="polite"></p></div>`;
+      <div class="rlabel">Matched the crowd on <b>${matched} of ${counted.length}</b></div>${room}<p class="rtip hint" aria-live="polite"></p></div>`;
   }).join("");
-
-  let versus = "";
-  if (challenger) {
-    const cmp = LEVELS.map((L, k) => ({ L, a: mine[k], b: challenger.orders[k] })).filter(r => r.a.length > 1);
-    const sameFirst = cmp.filter(r => r.a[0] === r.b[0]).length;
-    const sameAll = cmp.filter(r => r.a.join() === r.b.join()).length;
-    versus = `
-    <div class="versus">
-      <h3>You vs ${who}</h3>
-      <p>You chose the same first urinal in <strong>${sameFirst} of ${cmp.length}</strong> restrooms${sameAll ? `, and filled ${sameAll} of them in exactly the same order` : ""}. Their picks are drawn under yours in each restroom below.</p>
-    </div>`;
-  }
+  const resultsUrl = new URL(`results${MODE === "stall" ? "?kind=stall" : ""}`, location.href).href;
 
   app.innerHTML = `
   <section class="card center">
     <div class="level-tag">All ${LEVELS.length} restrooms done</div>
     <h2>You matched the crowd ${score}% of the time</h2>
-    <p>${verdict} Forced picks (only one urinal left) don't count.</p>
-    ${versus}
+    <p>${verdict} The last ${NOUN} in each room doesn't count, since there was no choice.</p>
     <div class="legend" aria-hidden="true">
       <span><i style="background:var(--accent)"></i>Same as most people</span>
       <span><i style="background:var(--warn)"></i>Went rogue</span>
       <span><i style="background:#9aa9a7"></i>Only one left</span>
-      ${challenger ? `<span><i style="background:var(--person)"></i>${who}</span>` : ""}
     </div>
     <p class="hint" style="margin-bottom:10px">Numbers show the order you filled each room. Tap or hover a number for details.</p>
     <div class="rgrid">${cards}</div>
     <div class="share">
-      <h3>Challenge a friend</h3>
-      <p>They'll play all ${LEVELS.length} restrooms first, then see how their picks compare with yours.</p>
-      <div class="share-row">
-        <input id="shareName" maxlength="24" placeholder="Your name (optional)" autocomplete="off">
-        <button class="primary" id="shareBtn">Share my result</button>
-      </div>
-      <input id="shareLink" class="share-link" readonly hidden aria-label="Challenge link">
+      <h3>Share the results</h3>
+      <p>Sends a link to the results page, showing what everyone picked, with a button to play the game.</p>
+      <div class="share-row"><button class="primary" id="shareBtn">Share the results</button></div>
+      <input id="shareLink" class="share-link" readonly hidden aria-label="Results link">
       <p id="shareMsg" class="hint" aria-live="polite"></p>
     </div>
     <button class="pill" id="againBtn">Play again</button>
-    ${Stats.online ? '<a class="pill" href="results" style="text-decoration:none;margin-left:6px">See all results</a>' : ""}
+    ${Stats.online ? `<a class="pill" href="${esc(resultsUrl)}" style="text-decoration:none;margin-left:6px">See all results</a>` : ""}
   </section>`;
   const explain = e => { const b = e.target.closest(".badge"); if (b) b.closest(".rcard").querySelector(".rtip").textContent = b.title; };
   app.querySelector(".rgrid").addEventListener("click", explain);
   app.querySelector(".rgrid").addEventListener("focusin", explain);
   document.getElementById("againBtn").onclick = () => { history = []; startLevel(0); };
   document.getElementById("shareBtn").onclick = async () => {
-    const name = document.getElementById("shareName").value.trim();
-    const url = `${location.origin}${location.pathname}?vs=${encodeChallenge(name, myOrders())}`;
-    const text = `I matched the crowd ${score}% of the time in Pick Your Urinal. Play it, then see how your picks compare with mine.`;
+    const url = resultsUrl;
+    const text = `I matched the crowd ${score}% of the time in Pick Your Urinal. See what everyone picked, then play it yourself.`;
     const box = document.getElementById("shareLink"), msg = document.getElementById("shareMsg");
     box.value = url; box.hidden = false;
     if (navigator.share) {
-      try { await navigator.share({ title: "Pick Your Urinal", text, url }); msg.textContent = "Shared."; return; }
+      try { await navigator.share({ title: "Pick Your Urinal: results", text, url }); msg.textContent = "Shared."; return; }
       catch (e) { if (e.name === "AbortError") return; }
     }
     try { await navigator.clipboard.writeText(url); msg.textContent = "Link copied. Send it to a friend."; }
@@ -630,9 +607,11 @@ const Pee = { clear(){} };
   // the surfaces the stream can hit, in viewport coordinates
   function surfaces(){
     const bowls = [...document.querySelectorAll(".urinal svg:not(.person), .urinal img")].map(el => {
-      const r = el.getBoundingClientRect();            // bowl area of the drawn urinal (viewBox 100 x 180)
-      return { l: r.left + r.width * 0.26, r: r.left + r.width * 0.74,
-               t: r.top + r.height * (46 / 180), b: r.top + r.height * (152 / 180), drain: r.top + r.height * (138 / 180) };
+      const r = el.getBoundingClientRect();            // bowl area from data-bowl="left,right,top,bottom,drain" in viewBox units
+      const [l, rt, t, b, dr] = (el.dataset.bowl || "26,74,46,152,138").split(",").map(Number);
+      const vh = el.viewBox?.baseVal?.height || 180, sy = r.height / vh;
+      return { l: r.left + r.width * l / 100, r: r.left + r.width * rt / 100,
+               t: r.top + t * sy, b: r.top + b * sy, drain: dr ? r.top + dr * sy : 0 };
     });
     const f = document.querySelector(".floor"), fr = f && f.getBoundingClientRect();
     return { bowls, floor: fr && fr.height ? { l: fr.left, r: fr.right, t: fr.top } : null };

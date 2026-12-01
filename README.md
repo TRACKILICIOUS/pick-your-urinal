@@ -1,6 +1,6 @@
 # Pick Your Urinal
 
-A web game: walk into 6 restrooms (2 to 6 urinals) and pick which urinal you'd use, one person at a time. Picks are final, and the last urinal in each room fills itself since there is no choice left. After each pick you see what percentage of everyone else chose each urinal. At the end you can share a challenge link; your friend plays the whole game first, then sees how their picks compare with yours.
+A web game: it starts by asking "Do you usually use bathrooms with urinals?". Players who say yes walk into 6 restrooms of urinals (2 to 6); players who say no get the same rooms with toilet stalls, doors open. They pick where they'd go, one person at a time. Picks are final, and the last spot in each room fills itself since there is no choice left. After each pick you see what percentage of everyone else chose each spot. Urinal and stall votes are stored separately (stall rooms use level ids `s2`..`s6`) and shown separately on the results page. At the end you can share a link to the results page, which has a button to play.
 
 ## Run it locally
 

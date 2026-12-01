@@ -29,6 +29,10 @@ header p{margin:4px 0 0;color:var(--muted)}
 .tabs button{font:inherit;border:1px solid var(--panel-line);background:var(--panel);color:var(--ink);padding:7px 12px;border-radius:999px;cursor:pointer}
 .tabs button[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
 .tabs button small{color:inherit;opacity:.65;margin-left:4px}
+.kind{display:inline-flex;background:var(--panel);border:1px solid var(--panel-line);border-radius:999px;padding:3px;margin-bottom:14px}
+.kind button{font:600 15px Inter,system-ui,sans-serif;border:0;background:none;color:var(--ink);padding:8px 16px;border-radius:999px;cursor:pointer}
+.kind button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.kind small{opacity:.75;font-weight:500;margin-left:4px}
 .legend{display:flex;flex-wrap:wrap;gap:16px;color:var(--muted);font-size:13px;margin:0 0 14px}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .sw{width:14px;height:14px;border-radius:4px;display:inline-block;border:1px solid var(--porcelain-line)}
@@ -61,11 +65,12 @@ footer{margin-top:28px;color:var(--muted);font-size:13px}
   <header>
     <div>
       <h1>Pick Your Urinal: Results</h1>
-      <p>How everyone fills each restroom. The top room is the first pick; each row below is the next person, given who is already there. The door is on the left, so #1 is closest to it.</p>
+      <p>How everyone fills each restroom. Urinals and toilet stalls are counted separately: players who don't usually use urinals get stalls. The top room is the first pick; each row below is the next person, given who is already there. The door is on the left, so #1 is closest to it.</p>
     </div>
     <a class="play" href="./">Play the game</a>
   </header>
 
+  <div class="kind" id="kind" role="group" aria-label="Show results for"></div>
   <div class="tiles" id="tiles"></div>
   <div class="tabs" id="tabs" role="toolbar" aria-label="Restroom"></div>
   <div class="legend">
@@ -82,7 +87,7 @@ footer{margin-top:28px;color:var(--muted);font-size:13px}
 
 <script>
 // Solo is left out: with one urinal there is never a choice.
-const LEVELS = [
+const ROOMS = [
   { id: "2",  name: "The Pair",          layout: "uu" },
   { id: "3",  name: "The Classic Three", layout: "uuu" },
   { id: "4",  name: "Four in a Row",     layout: "uuuu" },
@@ -90,21 +95,27 @@ const LEVELS = [
   { id: "5",  name: "Five Across",       layout: "uuuuu" },
   { id: "6",  name: "The Full Six",      layout: "uuuuuu" },
 ];
+// Stall rooms use the same layouts with ids starting "s"; their votes are kept apart from urinal votes.
+const KINDS = { urinal: { label: "Urinals", prefix: "" }, stall: { label: "Stalls", prefix: "s" } };
+const levelsFor = k => ROOMS.map(r => ({ ...r, base: r.id, id: KINDS[k].prefix + r.id, kind: k }));
+const ALL_LEVELS = [...levelsFor("urinal"), ...levelsFor("stall")];
+let kind = new URLSearchParams(location.search).get("kind") === "stall" ? "stall" : "urinal";
+let LEVELS = levelsFor(kind);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = n => n.toLocaleString();
 const pct = (n, t) => t ? Math.round(n / t * 100) : 0;
 const urinals = l => l.layout.replace("|", "").length;
 const ordinal = k => k + (["th", "st", "nd", "rd"][(k % 100 > 10 && k % 100 < 14) ? 0 : k % 10] || "th");
 
-let data = null, current = "3";
-try { current = localStorage.getItem("results-level") || current; } catch {}
-if (!LEVELS.some(l => l.id === current)) current = "3";
+let data = null, room = "3";   // room = base id, same for urinals and stalls
+try { room = localStorage.getItem("results-room") || room; } catch {}
+if (!ROOMS.some(l => l.id === room)) room = "3";
 
 // situations[level] = [{ key, occ:[...], counts:{choice:n}, total }], leaving out the forced last pick
 function group(rows){
   const out = {};
   for (const r of rows) {
-    const level = LEVELS.find(l => l.id === r.level); if (!level) continue;
+    const level = ALL_LEVELS.find(l => l.id === r.level); if (!level) continue;
     const occ = r.occupied === "" ? [] : r.occupied.split(",").map(Number);
     if (occ.length >= urinals(level) - 1) continue;
     const lvl = out[r.level] ??= {};
@@ -183,7 +194,7 @@ function treeSVG(level, sits, width){
     if (split >= 0) body += `<rect x="${s.x + ux(split) - pw - g}" y="${floorY - uh * 1.2}" width="${pw}" height="${uh * 1.2}" fill="var(--porcelain-line)" opacity=".6"/>`;
     body += `<rect x="${s.x + pad}" y="${floorY}" width="${nodeW - 2 * pad}" height="2" fill="var(--floor)"/>`;
     for (let i = 0; i < n; i++) {
-      const x = s.x + ux(i), r = Math.min(uw * 0.4, 8);
+      const x = s.x + ux(i), r = level.kind === "stall" ? 1.5 : Math.min(uw * 0.4, 8);
       if (s.occ.includes(i)) {
         body += `<rect class="taken" x="${x}" y="${by}" width="${uw}" height="${uh}" rx="${r}"/>` +
           `<circle cx="${x + uw / 2}" cy="${by + uh * 0.32}" r="${uw * 0.18}" fill="var(--person)"/>` +
@@ -207,11 +218,15 @@ function treeSVG(level, sits, width){
 function render(){
   const g = group(data.rows);
   const levelVotes = id => (g[id] || []).reduce((a, s) => a + s.total, 0);
-  const games = data.rows.filter(r => r.level === "6" && r.occupied.split(",").length === 5).reduce((a, r) => a + r.n, 0);
+  const current = KINDS[kind].prefix + room, k = data.kinds?.[kind] || { total: 0, players: 0 };
+  const games = data.rows.filter(r => r.level === KINDS[kind].prefix + "6" && r.occupied.split(",").length === 5).reduce((a, r) => a + r.n, 0);
 
+  document.getElementById("kind").innerHTML = Object.entries(KINDS).map(([id, K]) =>
+    `<button data-kind="${id}" aria-pressed="${id === kind}">${K.label}<small>${fmt(data.kinds?.[id]?.players || 0)}</small></button>`).join("");
+  const noun = kind === "stall" ? "stall" : "urinal";
   document.getElementById("tiles").innerHTML = [
-    [fmt(data.total), "picks recorded"],
-    [fmt(data.players), "players"],
+    [fmt(k.total), `${noun} picks recorded`],
+    [fmt(k.players), `${noun} players`],
     [fmt(games), "full games finished"],
     ...(() => {
       const u = data.usesUrinals || {}, t = (u.yes || 0) + (u.no || 0);
@@ -220,11 +235,11 @@ function render(){
   ].map(([v, k]) => `<div class="tile"><div class="v">${v}</div><div class="k">${k}</div></div>`).join("");
 
   document.getElementById("tabs").innerHTML = LEVELS.map(l =>
-    `<button data-id="${l.id}" aria-pressed="${l.id === current}">${esc(l.name)}<small>${fmt(levelVotes(l.id))}</small></button>`).join("");
+    `<button data-id="${l.base}" aria-pressed="${l.id === current}">${esc(l.name)}<small>${fmt(levelVotes(l.id))}</small></button>`).join("");
 
   const level = LEVELS.find(l => l.id === current), list = g[current] || [];
   const view = document.getElementById("view");
-  if (!list.length) view.innerHTML = '<div class="empty">No picks for this restroom yet.</div>';
+  if (!list.length) view.innerHTML = `<div class="empty">No ${kind} picks for this restroom yet.</div>`;
   else {
     view.innerHTML = '<div class="tree"></div>';
     const box = view.firstChild;
@@ -242,8 +257,15 @@ function render(){
 
 document.getElementById("tabs").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
-  current = b.dataset.id;
-  try { localStorage.setItem("results-level", current); } catch {}
+  room = b.dataset.id;
+  try { localStorage.setItem("results-room", room); } catch {}
+  render();
+});
+document.getElementById("kind").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  kind = b.dataset.kind; LEVELS = levelsFor(kind);
+  const u = new URL(location.href); if (kind === "stall") u.searchParams.set("kind", "stall"); else u.searchParams.delete("kind");
+  history.replaceState(null, "", u);
   render();
 });
 let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => data && render(), 150); });
@@ -264,7 +286,7 @@ async function load(){
     data = await r.json();
     render();
     document.getElementById("updated").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) +
-      ". Refreshes every minute. The last pick in each room (only one urinal left) isn't shown, and Solo is left out since there's no choice.";
+      ". Refreshes every minute. The last pick in each room (only one spot left) isn't shown, and the 1-urinal room is left out since there's no choice.";
   } catch {
     if (!data) document.getElementById("view").innerHTML = '<div class="err">The vote database can\'t be reached right now. Try again in a moment.</div>';
   }
