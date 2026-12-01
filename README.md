@@ -15,7 +15,7 @@ Open http://localhost:5178. Local votes are stored in `data/votes.db` (git-ignor
 ## Hosting (Vercel)
 
 - `index.html` and `audio/` are served as static files.
-- `api/stats.js`, `api/vote.js`, `api/export.js` are serverless functions backed by Postgres (Neon). They need the `DATABASE_URL` environment variable; the table is created automatically.
+- `api/stats.js`, `api/vote.js`, `api/summary.js`, `api/export.js` are serverless functions backed by Postgres (Neon). They need the `DATABASE_URL` environment variable; the table is created automatically.
 - `api/export` returns every vote as CSV and requires `?key=` matching the `EXPORT_KEY` environment variable.
 
 ## Files
@@ -23,6 +23,7 @@ Open http://localhost:5178. Local votes are stored in `data/votes.db` (git-ignor
 | Path | What it is |
 | --- | --- |
 | `index.html` | The whole game (layout, levels, stats, sound, cursor stream, sharing) |
+| `results.html` | Live results page (`/results`): every situation, with the share of picks per urinal |
 | `server.mjs` | Local server + SQLite vote database |
 | `api/`, `lib/db.js` | Vercel functions + Postgres |
 | `audio/lobby-loop.mp3` | Original 51.2 s bossa-lounge loop, padded 1 s each side for gapless looping |

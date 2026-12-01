@@ -388,6 +388,7 @@ function renderSummary(){
       <p id="shareMsg" class="hint" aria-live="polite"></p>
     </div>
     <button class="pill" id="againBtn">Play again</button>
+    ${Stats.online ? '<a class="pill" href="results" style="text-decoration:none;margin-left:6px">See all results</a>' : ""}
   </section>`;
   document.getElementById("againBtn").onclick = () => { history = []; startLevel(0); };
   document.getElementById("shareBtn").onclick = async () => {

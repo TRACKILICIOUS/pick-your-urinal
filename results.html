@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Urinal Results</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e9f1f0; --ink:#1d2b2a; --muted:#5d6f6d; --accent:#0f8f86; --accent-dark:#0a6560;
+  --panel:#ffffff; --panel-line:#d7e3e1; --porcelain:#ffffff; --porcelain-line:#9fb3b1;
+  --fill:#7cc7c0; --taken:#dfe7e6; --person:#2f4858; --door:#8a5a3b; --floor:#c9d6d4;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,sans-serif;font-size:15px}
+h1,h2,h3{font-family:Fredoka,system-ui,sans-serif;margin:0}
+a{color:var(--accent-dark)}
+.wrap{max-width:1100px;margin:0 auto;padding:24px 16px 60px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:18px}
+header h1{font-size:30px}
+header p{margin:4px 0 0;color:var(--muted)}
+.play{background:var(--accent);color:#fff;text-decoration:none;padding:10px 16px;border-radius:999px;font-weight:600;white-space:nowrap}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
+.tile{background:var(--panel);border:1px solid var(--panel-line);border-radius:14px;padding:14px 16px}
+.tile .v{font-family:Fredoka,system-ui,sans-serif;font-size:32px;font-weight:600}
+.tile .k{color:var(--muted);font-size:13px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.tabs button{font:inherit;border:1px solid var(--panel-line);background:var(--panel);color:var(--ink);padding:7px 12px;border-radius:999px;cursor:pointer}
+.tabs button[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tabs button small{color:inherit;opacity:.65;margin-left:4px}
+.legend{display:flex;flex-wrap:wrap;gap:16px;color:var(--muted);font-size:13px;margin:0 0 14px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:14px;height:14px;border-radius:4px;display:inline-block;border:1px solid var(--porcelain-line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--panel-line);border-radius:14px;padding:14px 14px 10px}
+.card h3{font-size:16px;font-weight:600}
+.card .sub{color:var(--muted);font-size:13px;margin:2px 0 12px}
+.room{display:flex;align-items:flex-end;gap:6px;border-bottom:4px solid var(--floor);padding:0 2px 0 0}
+.door{width:14px;height:96px;background:var(--door);border-radius:3px 3px 0 0;flex:none;margin-right:6px}
+.pillar{width:12px;height:110px;background:var(--porcelain-line);border-radius:3px 3px 0 0;flex:none;opacity:.6}
+.u{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;position:relative}
+.u .pct{font-weight:600;font-size:14px;height:20px;font-variant-numeric:tabular-nums}
+.u .bowl{width:100%;max-width:46px;height:78px;border:2px solid var(--porcelain-line);border-radius:10px 10px 22px 22px;background:var(--porcelain);position:relative;overflow:hidden}
+.u .bowl i{position:absolute;left:0;right:0;bottom:0;background:var(--fill);border-top:2px solid var(--panel)}
+.u.top .bowl i{background:var(--accent)}
+.u.taken .bowl{background:var(--taken);border-style:dashed}
+.u.taken .bowl svg{position:absolute;inset:8px 4px 0;width:calc(100% - 8px);height:calc(100% - 8px)}
+.u .num{color:var(--muted);font-size:12px;margin:4px 0 6px}
+.u .hit{position:absolute;inset:-4px -3px 0;cursor:default}
+.empty,.err{background:var(--panel);border:1px dashed var(--panel-line);border-radius:14px;padding:28px;text-align:center;color:var(--muted)}
+details{margin-top:18px}
+summary{cursor:pointer;color:var(--accent-dark);font-weight:500}
+table{border-collapse:collapse;width:100%;margin-top:10px;background:var(--panel);font-size:13px;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--panel-line);padding:6px 8px;text-align:left}
+th{color:var(--muted);font-weight:500}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:13px;padding:6px 9px;border-radius:8px;opacity:0;transition:opacity .1s;z-index:9;white-space:nowrap}
+footer{margin-top:28px;color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Pick Your Urinal: Results</h1>
+      <p>Every pick everyone has made. The door is on the left, so urinal #1 is closest to it.</p>
+    </div>
+    <a class="play" href="./">Play the game</a>
+  </header>
+
+  <div class="tiles" id="tiles"></div>
+  <div class="tabs" id="tabs" role="toolbar" aria-label="Restroom"></div>
+  <div class="legend">
+    <span><i class="sw" style="background:var(--accent)"></i>Most picked</span>
+    <span><i class="sw" style="background:var(--fill)"></i>Share of picks (fill height)</span>
+    <span><i class="sw" style="background:var(--taken);border-style:dashed"></i>Already taken</span>
+  </div>
+  <div id="view"></div>
+  <details id="tableWrap"><summary>Show as a table</summary><div id="table"></div></details>
+  <footer id="updated"></footer>
+</div>
+<div id="tip" role="tooltip"></div>
+
+<script>
+const LEVELS = [
+  { id: "1",  name: "Solo",              layout: "u" },
+  { id: "2",  name: "The Pair",          layout: "uu" },
+  { id: "3",  name: "The Classic Three", layout: "uuu" },
+  { id: "4",  name: "Four in a Row",     layout: "uuuu" },
+  { id: "4s", name: "The Split Four",    layout: "uu|uu" },
+  { id: "5",  name: "Five Across",       layout: "uuuuu" },
+  { id: "6",  name: "The Full Six",      layout: "uuuuuu" },
+];
+const PERSON = '<svg viewBox="0 0 40 70" aria-hidden="true"><circle cx="20" cy="12" r="9" fill="#2f4858"/><path d="M6 70 V34 a14 14 0 0 1 28 0 V70z" fill="#2f4858"/></svg>';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = n => n.toLocaleString();
+const pct = (n, t) => t ? Math.round(n / t * 100) : 0;
+
+let data = null, current = "1";
+try { current = localStorage.getItem("results-level") || "1"; } catch {}
+if (!LEVELS.some(l => l.id === current)) current = "1";
+
+// situations[level] = [{ occ:[...], counts:{choice:n}, total }]
+function group(rows){
+  const out = {};
+  for (const r of rows) {
+    const key = r.occupied;
+    const lvl = out[r.level] ??= {};
+    const s = lvl[key] ??= { occ: key === "" ? [] : key.split(",").map(Number), counts: {}, total: 0 };
+    s.counts[r.choice] = (s.counts[r.choice] || 0) + r.n;
+    s.total += r.n;
+  }
+  for (const l in out) out[l] = Object.values(out[l]).sort((a, b) => a.occ.length - b.occ.length || b.total - a.total);
+  return out;
+}
+
+function caption(s){
+  if (!s.occ.length) return "Empty room";
+  const list = s.occ.map(i => "#" + (i + 1));
+  return "Taken: " + (list.length > 1 ? list.slice(0, -1).join(", ") + " and " + list.at(-1) : list[0]);
+}
+
+function roomHTML(level, s){
+  const n = level.layout.replace("|", "").length;
+  const max = Math.max(0, ...Object.values(s.counts));
+  let html = '<div class="room"><div class="door" title="Door"></div>', idx = 0;
+  for (const ch of level.layout) {
+    if (ch === "|") { html += '<div class="pillar"></div>'; continue; }
+    const i = idx++;
+    if (s.occ.includes(i)) {
+      html += `<div class="u taken"><div class="pct"></div><div class="bowl">${PERSON}</div><div class="num">#${i + 1}</div><div class="hit" data-tip="Urinal #${i + 1}: already taken"></div></div>`;
+    } else {
+      const c = s.counts[i] || 0, p = pct(c, s.total);
+      const top = c > 0 && c === max ? " top" : "";
+      html += `<div class="u${top}"><div class="pct">${p}%</div><div class="bowl"><i style="height:${p}%"></i></div><div class="num">#${i + 1}</div>` +
+        `<div class="hit" data-tip="Urinal #${i + 1}: ${fmt(c)} of ${fmt(s.total)} picks (${p}%)"></div></div>`;
+    }
+  }
+  return html + "</div>";
+}
+
+function render(){
+  const g = group(data.rows);
+  const levelVotes = id => (g[id] || []).reduce((a, s) => a + s.total, 0);
+  const games = (g["6"] || []).find(s => s.occ.length === 5)?.total || 0;
+
+  document.getElementById("tiles").innerHTML = [
+    [fmt(data.total), "picks recorded"],
+    [fmt(data.players), "players"],
+    [fmt(games), "full games finished"],
+  ].map(([v, k]) => `<div class="tile"><div class="v">${v}</div><div class="k">${k}</div></div>`).join("");
+
+  document.getElementById("tabs").innerHTML = LEVELS.map((l, i) =>
+    `<button data-id="${l.id}" aria-pressed="${l.id === current}">${i + 1}. ${esc(l.name)}<small>${fmt(levelVotes(l.id))}</small></button>`).join("");
+
+  const level = LEVELS.find(l => l.id === current), list = g[current] || [];
+  document.getElementById("view").innerHTML = list.length
+    ? '<div class="grid">' + list.map(s =>
+        `<div class="card"><h3>${caption(s)}</h3><div class="sub">${fmt(s.total)} pick${s.total === 1 ? "" : "s"}</div>${roomHTML(level, s)}</div>`).join("") + "</div>"
+    : '<div class="empty">No picks for this restroom yet.</div>';
+
+  const n = level.layout.replace("|", "").length;
+  document.getElementById("table").innerHTML = list.length
+    ? `<table><thead><tr><th>Situation</th><th>Picks</th>${Array.from({ length: n }, (_, i) => `<th>#${i + 1}</th>`).join("")}</tr></thead><tbody>` +
+      list.map(s => `<tr><td>${caption(s)}</td><td>${fmt(s.total)}</td>${Array.from({ length: n }, (_, i) =>
+        `<td>${s.occ.includes(i) ? "taken" : `${pct(s.counts[i] || 0, s.total)}% (${fmt(s.counts[i] || 0)})`}</td>`).join("")}</tr>`).join("") + "</tbody></table>"
+    : "";
+  document.getElementById("tableWrap").hidden = !list.length;
+}
+
+document.getElementById("tabs").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  current = b.dataset.id;
+  try { localStorage.setItem("results-level", current); } catch {}
+  render();
+});
+
+const tip = document.getElementById("tip");
+document.addEventListener("pointermove", e => {
+  const h = e.target.closest?.(".hit");
+  if (!h) { tip.style.opacity = 0; return; }
+  tip.textContent = h.dataset.tip;
+  const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8);
+  tip.style.left = x + "px"; tip.style.top = (e.clientY + 16) + "px"; tip.style.opacity = 1;
+});
+
+async function load(){
+  try {
+    const r = await fetch("api/summary", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    data = await r.json();
+    render();
+    document.getElementById("updated").textContent = "Updated " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + ". Refreshes every minute.";
+  } catch {
+    if (!data) document.getElementById("view").innerHTML = '<div class="err">The vote database can\'t be reached right now. Try again in a moment.</div>';
+  }
+}
+load();
+setInterval(load, 60000);
+</script>
+</body>
+</html>

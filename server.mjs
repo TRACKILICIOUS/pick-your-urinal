@@ -28,7 +28,8 @@ db.exec(`
 const qCounts = db.prepare("SELECT choice, COUNT(*) AS n FROM votes WHERE level = ? AND occupied = ? GROUP BY choice");
 const qInsert = db.prepare("INSERT INTO votes (player, level, occupied, choice) VALUES (?, ?, ?, ?)");
 const qAll = db.prepare("SELECT id, created_at, player, level, occupied, choice FROM votes ORDER BY id");
-const qTotal = db.prepare("SELECT COUNT(*) AS n, COUNT(DISTINCT player) AS players FROM votes");
+const qTotal = db.prepare("SELECT COUNT(*) AS total, COUNT(DISTINCT player) AS players FROM votes");
+const qGroups = db.prepare("SELECT level, occupied, choice, COUNT(*) AS n FROM votes GROUP BY level, occupied, choice");
 
 function parseOccupied(raw, n) {
   if (raw === "" || raw == null) return [];
@@ -80,7 +81,7 @@ async function handle(req, res) {
     return send(res, 201, { ok: true });
   }
 
-  if (url.pathname === "/api/summary" && req.method === "GET") return send(res, 200, qTotal.get());
+  if (url.pathname === "/api/summary" && req.method === "GET") return send(res, 200, { ...qTotal.get(), rows: qGroups.all() });
 
   if ((url.pathname === "/api/export.csv" || url.pathname === "/api/export") && req.method === "GET") {
     const rows = qAll.all().map(r => [r.id, r.created_at, r.player, r.level, `"${r.occupied}"`, r.choice].join(","));
@@ -91,6 +92,7 @@ async function handle(req, res) {
 
   // static files
   let rel = decodeURIComponent(url.pathname).replace(/^\/+/, "") || "index.html";
+  if (rel && !path.extname(rel)) rel += ".html";   // clean URLs, like Vercel (/results -> results.html)
   const file = path.resolve(ROOT, rel);
   if (!file.startsWith(ROOT + path.sep) || PRIVATE.test(rel)) return send(res, 404, "Not found", "text/plain");
   fs.stat(file, (err, st) => {
