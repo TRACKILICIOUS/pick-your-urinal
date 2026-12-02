@@ -64,10 +64,10 @@ h1{font-size:clamp(22px,4vw,30px)}
 /* share of picks: a vertical bar beside each open urinal (full urinal height = 100%), percentage on top */
 .bar{position:absolute;bottom:0;left:calc(100% + var(--u) * .06);width:max(6px,calc(var(--u) * .14));height:100%;
   background:#dfe9e8;border-radius:3px;pointer-events:none;z-index:2}
-.bar i{position:absolute;left:0;right:0;bottom:0;background:#8fb8b4;border-radius:3px;transition:height .45s ease-out}
+.bar i{position:absolute;left:0;right:0;bottom:0;background:#8fb8b4;border-radius:3px}
 .bar.mine i{background:var(--accent)}
 .bar b{position:absolute;left:50%;transform:translateX(-50%);margin-bottom:3px;font:700 clamp(12px,calc(var(--u) * .24),22px) Fredoka,sans-serif;
-  color:var(--ink);white-space:nowrap;background:#fffd;border-radius:6px;padding:0 3px;transition:bottom .45s ease-out}
+  color:var(--ink);white-space:nowrap;background:#fffd;border-radius:6px;padding:0 3px}
 .bar.mine b{color:var(--accent)}
 .slot:last-child .bar b{left:auto;right:0;transform:none}   /* keep the last label inside the room */
 
@@ -75,6 +75,11 @@ h1{font-size:clamp(22px,4vw,30px)}
 .result{margin-top:14px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;min-height:58px}
 .big{font:700 clamp(34px,7vw,52px) Fredoka,sans-serif;color:var(--accent);line-height:1}
 .result p{margin:0;max-width:52ch}
+.up-next{margin-left:auto;min-width:150px;font:600 14px Fredoka,sans-serif;color:var(--muted)}
+.up-next i{display:block;height:5px;margin-top:6px;border-radius:3px;background:var(--accent);transform-origin:left;
+  animation:upnext linear both}
+@keyframes upnext{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@media (prefers-reduced-motion: reduce){.up-next i{animation:none}}
 .hint{color:var(--muted)}
 .primary{background:var(--accent);color:var(--accent-ink);border:0;border-radius:12px;padding:12px 18px;font-weight:600;margin-left:auto}
 .primary:hover{filter:brightness(1.07)}
@@ -288,7 +293,8 @@ const PERSON_SVG = you => `
 
 /* ---------- game state ---------- */
 const app = document.getElementById("app");
-let lv = 0, occupied = [], choice = null, baseCounts = null, history = [], saving = false;
+let lv = 0, occupied = [], choice = null, baseCounts = null, history = [], revealing = false, advanceTimer = null;
+const REVEAL_MS = 900, HOLD_MS = 3000;   // percentages animate in, then stay up for 3 seconds
 
 const urinalCount = l => [...l.layout].filter(c => c === "u").length;
 const topOf = c => +Object.keys(c).reduce((a, b) => c[a] >= c[b] ? a : b);
@@ -333,7 +339,8 @@ function startLevel(i){ lv = i; occupied = []; newStep(); }
 
 function newStep(){
   Pee.clear();
-  choice = null;
+  clearTimeout(advanceTimer);
+  choice = null; revealing = false;
   const L = LEVELS[lv];
   baseCounts = Stats.counts(L.id, occupied);   // prefetch while the player decides
   renderLevel();
@@ -355,11 +362,11 @@ function renderLevel(counts){
     const i = idx++, taken = occupied.includes(i), mine = i === choice;
     const p = counts && counts[i] != null ? Math.round(counts[i] / total * 100) : null;
     const stat = p == null ? "" :
-      `<span class="bar${mine ? " mine" : ""}" aria-hidden="true"><i style="height:${p}%"></i><b style="bottom:${p}%">${p}%</b></span>`;
+      `<span class="bar${mine ? " mine" : ""}" aria-hidden="true" data-p="${p}"><i style="height:0"></i><b style="bottom:0">0%</b></span>`;
     slots += `
       <div class="slot">
         <div class="holder">${stat}
-          <button class="urinal${mine ? " chosen" : ""}" data-i="${i}" ${taken || choice != null ? "disabled" : ""} aria-pressed="${mine}"
+          <button class="urinal${mine ? " chosen" : ""}" data-i="${i}" ${taken || revealing ? "disabled" : ""} aria-pressed="${mine}"
             aria-label="${NOUN === "stall" ? "Stall" : "Urinal"} ${i + 1}${i === 0 ? ", closest to the door" : ""}${taken ? ", taken" : ""}">
             ${taken && MODE === "stall" ? STALL_CLOSED_SVG : urinalArt()}<span class="glow"></span>
             ${(taken && MODE !== "stall") || mine ? PERSON_SVG(mine) : ""}
@@ -370,24 +377,28 @@ function renderLevel(counts){
   }
   // the room's last urinal is filled automatically, so a level has n - 1 real picks
   const last = n - occupied.length - 1 <= 1;
-  const title = choice == null
-    ? (occupied.length === 0 ? "The room is empty. Where do you go?" : `${occupied.length} taken. You walk in next. Where now?`)
-    : "Here's how everyone else chose";
+  const title = revealing ? "Here's how everyone else chose"
+    : occupied.length === 0 ? "The room is empty. Where do you go?" : `${occupied.length} taken. You walk in next. Where now?`;
   let resultHtml = `<div class="result"><p class="hint">Tap the ${NOUN} you'd use.</p></div>`;
-  if (choice != null) {
+  if (choice != null && !revealing) {
+    resultHtml = `
+      <div class="result">
+        <p><strong>You picked #${choice + 1}.</strong> Tap a different ${NOUN} to change your mind, or confirm.</p>
+        <button class="primary" id="confirmBtn">Confirm pick →</button>
+      </div>`;
+  } else if (revealing) {
     const pct = Math.round(counts[choice] / total * 100);
     const others = total - 1, avail = Object.keys(counts).length, top = topOf(counts);
     const msg = avail === 1 ? "No choice at all. Everyone ends up here."
       : others === 0 ? "You're the first person to face this exact situation."
       : top === choice ? `#${choice + 1} is the most popular choice.`
       : `Most people went for #${top + 1}.`;
-    const nextLabel = !last ? "Next person walks in →" : lv < LEVELS.length - 1 ? "Next restroom →" : "See your results →";
+    const nextLabel = !last ? "Next person walks in…" : lv < LEVELS.length - 1 ? "Next restroom…" : "Your results…";
     resultHtml = `
       <div class="result">
-        <div class="big">${pct}%</div>
-        <p><strong>${pct}% of people picked #${choice + 1}.</strong> ${msg}<br>
-</p>
-        <button class="primary" id="nextBtn"${saving ? " disabled" : ""}>${nextLabel}</button>
+        <div class="big" data-p="${pct}">0%</div>
+        <p><strong>${pct}% of people picked #${choice + 1}.</strong> ${msg}</p>
+        <div class="up-next" aria-hidden="true"><span>${nextLabel}</span><i></i></div>
       </div>`;
   }
   app.innerHTML = `
@@ -407,27 +418,49 @@ function renderLevel(counts){
     <div class="progress">${LEVELS.map((_, k) => `<span class="${k < lv ? "done" : k === lv ? "cur" : ""}"></span>`).join("")}</div>
   </section>`;
 
-  app.querySelectorAll(".urinal:not(:disabled)").forEach(b => b.onclick = () => select(+b.dataset.i));
-  const nb = document.getElementById("nextBtn");
-  if (nb) nb.onclick = confirmPick;
+  app.querySelectorAll("button.urinal:not(:disabled)").forEach(b => b.onclick = () => select(+b.dataset.i));
+  const cb = document.getElementById("confirmBtn");
+  if (cb) cb.onclick = confirmPick;
+  if (revealing) animateReveal();
 }
 
-// a pick is final: it is saved right away and the other urinals lock
-let pendingSave = null;
-async function select(i){
-  if (saving || choice != null) return;
+// grow every bar from 0 and count its percentage up, then run the 3-second "up next" timer
+function animateReveal(){
+  const bars = [...app.querySelectorAll(".bar[data-p]")], big = app.querySelector(".big[data-p]");
+  const ease = t => 1 - Math.pow(1 - t, 3), t0 = performance.now();
+  app.querySelectorAll(".bar i, .bar b").forEach(el => el.style.transition = "none");
+  const frame = now => {
+    const k = ease(Math.min(1, (now - t0) / REVEAL_MS));
+    for (const b of bars) {
+      const v = b.dataset.p * k;
+      b.firstElementChild.style.height = b.lastElementChild.style.bottom = v + "%";
+      b.lastElementChild.textContent = Math.round(v) + "%";
+    }
+    if (big) big.textContent = Math.round(big.dataset.p * k) + "%";
+    if (k < 1) requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  const timer = app.querySelector(".up-next i");
+  if (timer) timer.style.animationDuration = `${HOLD_MS}ms`, timer.style.animationDelay = `${REVEAL_MS}ms`;
+}
+
+// a pick can be changed freely until it's confirmed; only the confirmed pick is saved
+function select(i){
+  if (revealing || i === choice) return;
   choice = i;
-  pendingSave = Stats.record(LEVELS[lv].id, [...occupied], i);
-  renderLevel(liveCounts(await baseCounts));
-  document.getElementById("nextBtn")?.focus({ preventScroll: true });
+  renderLevel();
+  document.getElementById("confirmBtn")?.focus({ preventScroll: true });
 }
 
 async function confirmPick(){
-  if (saving || choice == null) return;
-  const L = LEVELS[lv], n = urinalCount(L), counts = liveCounts(await baseCounts);
-  saving = true;
-  const nb = document.getElementById("nextBtn"); if (nb) nb.disabled = true;
-  try { await pendingSave; } finally { saving = false; }
+  if (revealing || choice == null) return;
+  revealing = true;
+  const L = LEVELS[lv], n = urinalCount(L);
+  const saved = Stats.record(L.id, [...occupied], choice);
+  const counts = liveCounts(await baseCounts);
+  renderLevel(counts);
+  const shownAt = Date.now();
+  await saved;
   history.push({ levelIdx: lv, level: L.name, step: occupied.length + 1, choice, top: topOf(counts), forced: false });
   occupied.push(choice);
   // only one urinal left: no choice, so fill it automatically (still saved, so the room's data stays complete)
@@ -437,9 +470,13 @@ async function confirmPick(){
     history.push({ levelIdx: lv, level: L.name, step: occupied.length + 1, choice: lastOne, top: lastOne, forced: true });
     occupied.push(lastOne);
   }
-  if (occupied.length < n) newStep();
-  else if (lv < LEVELS.length - 1) startLevel(lv + 1);
-  else renderSummary();
+  const room = lv;
+  advanceTimer = setTimeout(() => {
+    if (lv !== room) return;
+    if (occupied.length < n) newStep();
+    else if (lv < LEVELS.length - 1) startLevel(lv + 1);
+    else renderSummary();
+  }, Math.max(0, REVEAL_MS + HOLD_MS - (Date.now() - shownAt)));
 }
 
 /* ---------- end of game: drawn results, and a share link that shows the same pick order to anyone ---------- */
